@@ -49,6 +49,7 @@ public partial class App : System.Windows.Application
         InitializeTrayIcon();
         _keyboardHook = new GlobalKeyboardHook();
         _keyboardHook.IsPreviewOpen = () => _hasPreview;
+        _keyboardHook.IsPreviewWindowForeground = () => _currentPreview?.IsActive == true;
         _keyboardHook.SpacePressed += () => Dispatcher.BeginInvoke(OnSpacePressed);
         _keyboardHook.EscapePressed += () => Dispatcher.BeginInvoke(OnEscapePressed);
         _keyboardHook.PrevFileRequested += () => Dispatcher.BeginInvoke(() => NavigatePreview(-1));
@@ -120,7 +121,7 @@ public partial class App : System.Windows.Application
             "con solo presionar Espacio en el Explorador.\n\n" +
             "Teclas:\n" +
             "  Espacio / Esc — abrir · cerrar\n" +
-            "  ← →            — navegar entre archivos\n" +
+            "  ↑↓←→          — navegar entre archivos\n" +
             "  F              — pantalla completa\n" +
             "  ↗ (barra)      — abrir con app predeterminada\n\n" +
             "Código abierto · Licencia MIT · Uso libre\n" +

@@ -79,6 +79,7 @@ public static class FileTypeRouter
 
     // ── Document handlers ─────────────────────────────────────────────────────
     private static readonly PdfDocHandler       _pdfHandler  = new();
+    private static readonly AiDocHandler        _aiHandler   = new();
     private static readonly WordDocHandler      _wordHandler = new();
     private static readonly ExcelDocHandler     _excelHandler = new();
     private static readonly PowerPointDocHandler _pptHandler  = new();
@@ -92,9 +93,8 @@ public static class FileTypeRouter
         {
             // PDF
             [".pdf"] = _pdfHandler,
-            // Adobe Illustrator — modern .ai files are PDF-compatible by default,
-            // so the PDF viewer renders them directly in most cases.
-            [".ai"]  = _pdfHandler,
+            // Adobe Illustrator — detects PDF compatibility at runtime; falls back to unsupported message.
+            [".ai"]  = _aiHandler,
             // Adobe formats with no lightweight preview path (proprietary binary layouts)
             [".psd"]  = _unsupportedHandler,
             [".psb"]  = _unsupportedHandler,

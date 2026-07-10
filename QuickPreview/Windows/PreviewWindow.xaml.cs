@@ -17,8 +17,8 @@ namespace QuickPreview.Windows;
 
 public partial class PreviewWindow : Window
 {
-    // Drag state
-    private System.Windows.Point? _dragStart;
+    // Drag state — stored in physical screen pixels so the delta is stable as the window moves
+    private System.Windows.Point? _dragScreenOrigin;
     private double _dragOriginLeft, _dragOriginTop;
 
     // Zoom / pan state
@@ -287,23 +287,27 @@ public partial class PreviewWindow : Window
     private void TitleBar_MouseDown(object sender, MouseButtonEventArgs e)
     {
         if (e.ChangedButton != MouseButton.Left) return;
-        _dragStart = e.GetPosition(this);
+        // Capture initial position in physical screen pixels; window-relative coords drift as we move the window.
+        _dragScreenOrigin = PointToScreen(e.GetPosition(this));
         _dragOriginLeft = Left; _dragOriginTop = Top;
         ((IInputElement)sender).CaptureMouse();
     }
 
     private void TitleBar_MouseMove(object sender, MouseEventArgs e)
     {
-        if (_dragStart is null || e.LeftButton != MouseButtonState.Pressed) return;
-        var cur = e.GetPosition(this);
-        Left = _dragOriginLeft + (cur.X - _dragStart.Value.X);
-        Top  = _dragOriginTop  + (cur.Y - _dragStart.Value.Y);
+        if (_dragScreenOrigin is null || e.LeftButton != MouseButtonState.Pressed) return;
+        var cur = PointToScreen(e.GetPosition(this));
+        var src = PresentationSource.FromVisual(this);
+        double dpiX = src?.CompositionTarget?.TransformToDevice.M11 ?? 1.0;
+        double dpiY = src?.CompositionTarget?.TransformToDevice.M22 ?? 1.0;
+        Left = _dragOriginLeft + (cur.X - _dragScreenOrigin.Value.X) / dpiX;
+        Top  = _dragOriginTop  + (cur.Y - _dragScreenOrigin.Value.Y) / dpiY;
     }
 
     private void TitleBar_MouseUp(object sender, MouseButtonEventArgs e)
     {
         if (e.ChangedButton != MouseButton.Left) return;
-        _dragStart = null;
+        _dragScreenOrigin = null;
         ((IInputElement)sender).ReleaseMouseCapture();
     }
 

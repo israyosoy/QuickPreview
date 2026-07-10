@@ -12,7 +12,9 @@ public sealed class GlobalKeyboardHook : IDisposable
     private const int VK_SPACE = 0x20;
     private const int VK_ESCAPE = 0x1B;
     private const int VK_LEFT = 0x25;
+    private const int VK_UP = 0x26;
     private const int VK_RIGHT = 0x27;
+    private const int VK_DOWN = 0x28;
     private const int VK_F = 0x46;
     private const string EXPLORER_CLASS = "CabinetWClass";
 
@@ -22,9 +24,9 @@ public sealed class GlobalKeyboardHook : IDisposable
     public event Action? NextFileRequested;
     public event Action? FullscreenToggleRequested;
 
-    // Set this to allow Space (and arrows) to fire when a preview is already open,
-    // even if the foreground window is no longer Explorer.
     public Func<bool>? IsPreviewOpen { get; set; }
+    // True when the preview window itself is the foreground (active) window.
+    public Func<bool>? IsPreviewWindowForeground { get; set; }
 
     private readonly LowLevelKeyboardProc _proc;
     private IntPtr _hookId = IntPtr.Zero;
@@ -51,7 +53,11 @@ public sealed class GlobalKeyboardHook : IDisposable
             else if (vkCode == VK_SPACE)
             {
                 bool hasPreview = IsPreviewOpen?.Invoke() == true;
-                bool canActivate = hasPreview || (IsForegroundWindowExplorer() && !IsTypingInTextBox());
+                bool foregroundIsExplorer = IsForegroundWindowExplorer() && !IsTypingInTextBox();
+                bool foregroundIsPreview  = IsPreviewWindowForeground?.Invoke() == true;
+                // Only handle Space when the user is actually in Explorer or in the preview window;
+                // if the preview went behind another app, let Space pass through to that app.
+                bool canActivate = foregroundIsExplorer || (hasPreview && foregroundIsPreview);
                 if (isKeyDown && !_spaceDown && canActivate)
                 {
                     _spaceDown = true;
@@ -66,10 +72,10 @@ public sealed class GlobalKeyboardHook : IDisposable
                 if (_spaceDown)
                     return (IntPtr)1;
             }
-            else if ((vkCode == VK_LEFT || vkCode == VK_RIGHT) && isKeyDown
-                     && IsPreviewOpen?.Invoke() == true && IsForegroundWindowExplorer())
+            else if ((vkCode == VK_LEFT || vkCode == VK_RIGHT || vkCode == VK_UP || vkCode == VK_DOWN)
+                     && isKeyDown && IsPreviewOpen?.Invoke() == true && IsForegroundWindowExplorer())
             {
-                if (vkCode == VK_LEFT) PrevFileRequested?.Invoke();
+                if (vkCode == VK_LEFT || vkCode == VK_UP) PrevFileRequested?.Invoke();
                 else NextFileRequested?.Invoke();
                 return (IntPtr)1;
             }

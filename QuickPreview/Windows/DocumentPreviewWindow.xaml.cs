@@ -76,8 +76,13 @@ public partial class DocumentPreviewWindow : Window
             // Block popup windows
             WebView.CoreWebView2.NewWindowRequested += (_, e) => e.Handled = true;
 
-            WebView.CoreWebView2.NavigationCompleted += (_, _) =>
+            WebView.CoreWebView2.NavigationCompleted += (_, ne) =>
             {
+                if (!ne.IsSuccess)
+                {
+                    LoadingText.Text = $"No se pudo cargar el archivo (error: {ne.WebErrorStatus}).";
+                    return;
+                }
                 WebView.Visibility = Visibility.Visible;
                 LoadingPane.Visibility = Visibility.Collapsed;
             };

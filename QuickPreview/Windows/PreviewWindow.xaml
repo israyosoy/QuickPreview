@@ -7,7 +7,7 @@
         Background="Transparent"
         ShowInTaskbar="False"
         ShowActivated="False"
-        Topmost="True"
+        Topmost="False"
         ResizeMode="CanResize"
         SizeToContent="WidthAndHeight"
         MinWidth="380"
@@ -156,7 +156,7 @@
                                FontSize="10"
                                FontFamily="Consolas"
                                VerticalAlignment="Center"/>
-                    <TextBlock Text="← → navegar  ·  F pantalla  ·  Esp / Esc cerrar"
+                    <TextBlock Text="↑↓←→ navegar  ·  F pantalla  ·  Esp / Esc cerrar"
                                Foreground="#909090"
                                FontSize="10"
                                FontFamily="Segoe UI"
