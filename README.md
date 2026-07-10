@@ -28,7 +28,7 @@ Selecciona un archivo en el Explorador y presiona `Espacio` — aparece una vent
 |-------|--------|
 | `Espacio` | Abrir · cerrar preview |
 | `Esc` | Cerrar preview |
-| `← →` | Navegar entre archivos de la carpeta |
+| `↑↓←→` | Navegar entre archivos de la carpeta |
 | `F` | Pantalla completa |
 | Rueda del ratón | Zoom en imágenes |
 | Doble clic | Restablecer zoom |
@@ -85,6 +85,16 @@ dotnet run --project QuickPreview\QuickPreview.csproj -c Release
 ## Contribuir
 
 Los pull requests son bienvenidos. Para cambios importantes, abre un issue primero.
+
+## Changelog
+
+Ver [CHANGELOG.md](CHANGELOG.md) para el historial completo de versiones y cambios.
+
+## Desarrollo con IA
+
+Este proyecto fue diseñado y desarrollado en colaboración con **[Claude](https://claude.ai)** (Anthropic).
+La arquitectura, el código, el empaquetado MSIX, la publicación en la Microsoft Store y la corrección de bugs
+se plantearon y ejecutaron en conversación con IA — desde la primera línea hasta el submit a la Store.
 
 ## Licencia
 
