@@ -73,13 +73,15 @@ public sealed class GlobalKeyboardHook : IDisposable
                     return (IntPtr)1;
             }
             else if ((vkCode == VK_LEFT || vkCode == VK_RIGHT || vkCode == VK_UP || vkCode == VK_DOWN)
-                     && isKeyDown && IsPreviewOpen?.Invoke() == true && IsForegroundWindowExplorer())
+                     && isKeyDown && IsPreviewOpen?.Invoke() == true
+                     && (IsForegroundWindowExplorer() || IsPreviewWindowForeground?.Invoke() == true))
             {
                 if (vkCode == VK_LEFT || vkCode == VK_UP) PrevFileRequested?.Invoke();
                 else NextFileRequested?.Invoke();
                 return (IntPtr)1;
             }
-            else if (vkCode == VK_F && isKeyDown && IsPreviewOpen?.Invoke() == true)
+            else if (vkCode == VK_F && isKeyDown && IsPreviewOpen?.Invoke() == true
+                     && (IsForegroundWindowExplorer() || IsPreviewWindowForeground?.Invoke() == true))
             {
                 FullscreenToggleRequested?.Invoke();
                 return (IntPtr)1;

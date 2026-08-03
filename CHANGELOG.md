@@ -8,7 +8,16 @@ Todas las versiones de QuickPreview y los cambios que incluye cada una.
 
 ---
 
-## [1.0.3] — 2026-07-10
+## [1.0.4] — 2026-08-02
+
+### Corregido
+- **CSV (y cualquier archivo de texto) mostraba "operation canceled"** — WebView2 dispara `NavigationCompleted` con `OperationCanceled` cuando una navegación previa (`about:blank` inicial) es cancelada por la nuestra; ahora se ignora silenciosamente, esperando el `NavigationCompleted` real.
+- **Tecla F activaba pantalla completa en cualquier app** — F no tenía chequeo de ventana activa; ahora requiere que el Explorador o la propia ventana de preview tengan el foco.
+- **Flechas también actuaban desde cualquier app** — las flechas ya requerían que Explorer tuviera el foco, pero no reconocían cuando la ventana de preview era la activa. Ahora también funcionan cuando la ventana de preview está en primer plano.
+
+---
+
+## [1.0.3] — 2026-08-02
 
 ### Corregido
 - **Ventana siempre encima** — eliminado `Topmost` en ambas ventanas; ahora pueden quedar detrás de otras apps.

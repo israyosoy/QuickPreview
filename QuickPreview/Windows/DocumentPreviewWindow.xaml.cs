@@ -80,6 +80,11 @@ public partial class DocumentPreviewWindow : Window
             {
                 if (!ne.IsSuccess)
                 {
+                    // OperationCanceled means this navigation was superseded by the next one
+                    // (e.g. WebView2's initial about:blank gets canceled by our NavigateToString).
+                    // Silently ignore it — the real NavigationCompleted will follow.
+                    if (ne.WebErrorStatus == Microsoft.Web.WebView2.Core.CoreWebView2WebErrorStatus.OperationCanceled)
+                        return;
                     LoadingText.Text = $"No se pudo cargar el archivo (error: {ne.WebErrorStatus}).";
                     return;
                 }
