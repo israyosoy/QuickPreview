@@ -8,6 +8,15 @@ Todas las versiones de QuickPreview y los cambios que incluye cada una.
 
 ---
 
+## [1.0.5] — 2026-08-02
+
+### Añadido
+- **Markdown (.md, .markdown)** — renderizado completo con Markdig: tablas, listas de tareas, bloques de código, autolinks, blockquotes y más; tema oscuro.
+- **Archivos de compresión (.rar, .7z, .tar, .gz, .tgz, .bz2, .xz)** — tabla de contenidos con nombre, tamaño y fecha de modificación por cada entrada (vía SharpCompress); indicador de formato y totales sin comprimir / comprimido.
+- **RTF (.rtf)** — extrae el texto plano del formato RTF usando el parser nativo de WPF (`FlowDocument`) y lo muestra con el mismo estilo tipográfico del resto de la app.
+
+---
+
 ## [1.0.4] — 2026-08-02
 
 ### Corregido

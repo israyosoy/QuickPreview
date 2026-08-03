@@ -78,14 +78,17 @@ public static class FileTypeRouter
     };
 
     // ── Document handlers ─────────────────────────────────────────────────────
-    private static readonly PdfDocHandler       _pdfHandler  = new();
-    private static readonly AiDocHandler        _aiHandler   = new();
-    private static readonly WordDocHandler      _wordHandler = new();
-    private static readonly ExcelDocHandler     _excelHandler = new();
-    private static readonly PowerPointDocHandler _pptHandler  = new();
-    private static readonly TextDocHandler      _textHandler = new();
-    private static readonly SvgDocHandler       _svgHandler  = new();
-    private static readonly ZipDocHandler       _zipHandler  = new();
+    private static readonly PdfDocHandler        _pdfHandler      = new();
+    private static readonly AiDocHandler         _aiHandler       = new();
+    private static readonly WordDocHandler       _wordHandler     = new();
+    private static readonly ExcelDocHandler      _excelHandler    = new();
+    private static readonly PowerPointDocHandler _pptHandler      = new();
+    private static readonly TextDocHandler       _textHandler     = new();
+    private static readonly MarkdownDocHandler   _markdownHandler = new();
+    private static readonly SvgDocHandler        _svgHandler      = new();
+    private static readonly ZipDocHandler        _zipHandler      = new();
+    private static readonly ArchiveDocHandler    _archiveHandler  = new();
+    private static readonly RtfDocHandler        _rtfHandler      = new();
     private static readonly UnsupportedFormatDocHandler _unsupportedHandler = new();
 
     private static readonly Dictionary<string, IDocumentHandler> _documentHandlers =
@@ -118,13 +121,22 @@ public static class FileTypeRouter
             [".svgz"] = _svgHandler,
             // Archivos comprimidos
             [".zip"] = _zipHandler,
+            [".rar"] = _archiveHandler,
+            [".7z"]  = _archiveHandler,
+            [".tar"] = _archiveHandler,
+            [".gz"]  = _archiveHandler,
+            [".tgz"] = _archiveHandler,
+            [".bz2"] = _archiveHandler,
+            [".xz"]  = _archiveHandler,
             // Texto plano
             [".txt"] = _textHandler,
             [".log"] = _textHandler,
             [".csv"] = _textHandler,
+            // RTF
+            [".rtf"] = _rtfHandler,
             // Markdown
-            [".md"]       = _textHandler,
-            [".markdown"] = _textHandler,
+            [".md"]       = _markdownHandler,
+            [".markdown"] = _markdownHandler,
             // Web
             [".html"] = _textHandler,
             [".htm"]  = _textHandler,
