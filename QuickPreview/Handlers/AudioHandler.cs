@@ -162,17 +162,10 @@ public class AudioHandler : IPreviewHandler
             isMuted = !isMuted; media.IsMuted = isMuted;
             muteBtn.Content = isMuted ? "🔇" : "🔊";
         };
-        slider.PreviewMouseLeftButtonDown += (_, _) => isSeeking = true;
-        slider.PreviewMouseLeftButtonUp += (_, _) =>
-        {
-            isSeeking = false;
-            if (media.NaturalDuration.HasTimeSpan) media.Position = TimeSpan.FromSeconds(slider.Value);
-        };
-        slider.AddHandler(Thumb.DragCompletedEvent, new DragCompletedEventHandler((_, _) =>
-        {
-            isSeeking = false;
-            if (media.NaturalDuration.HasTimeSpan) media.Position = TimeSpan.FromSeconds(slider.Value);
-        }));
+        SeekBar.Attach(slider, media, value => isSeeking = value);
+
+        // Without this, audio keeps playing after moving to another file with the arrows.
+        media.Unloaded += (_, _) => { timer.Stop(); media.Stop(); media.Close(); };
 
         media.Loaded += (_, _) =>
         {

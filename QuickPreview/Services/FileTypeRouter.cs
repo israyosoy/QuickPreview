@@ -90,6 +90,7 @@ public static class FileTypeRouter
     private static readonly ArchiveDocHandler    _archiveHandler  = new();
     private static readonly RtfDocHandler        _rtfHandler      = new();
     private static readonly UnsupportedFormatDocHandler _unsupportedHandler = new();
+    private static readonly LegacyOfficeDocHandler _legacyHandler = new();
 
     private static readonly Dictionary<string, IDocumentHandler> _documentHandlers =
         new(StringComparer.OrdinalIgnoreCase)
@@ -107,14 +108,14 @@ public static class FileTypeRouter
             [".prproj"] = _unsupportedHandler,
             // Word
             [".docx"] = _wordHandler,
-            [".doc"]  = _wordHandler,
+            [".doc"]  = _legacyHandler,
             // Excel
             [".xlsx"] = _excelHandler,
             [".xls"]  = _excelHandler,
             [".xlsm"] = _excelHandler,
             // PowerPoint
             [".pptx"] = _pptHandler,
-            [".ppt"]  = _pptHandler,
+            [".ppt"]  = _legacyHandler,
             [".ppsx"] = _pptHandler,
             // SVG
             [".svg"]  = _svgHandler,

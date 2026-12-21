@@ -52,12 +52,17 @@ public partial class PreviewWindow : Window
         Loaded += async (_, _) => await LoadContentAsync(filePath, handler);
     }
 
+    public bool CanHost(IPreviewHandler handler) => handler is not VideoHandler || !AllowsTransparency;
+
+    private int _loadVersion;   // newest navigation wins when arrows are pressed quickly
+
     // Called by App.xaml.cs to navigate in-place (same window, no flash)
     public async Task NavigateAsync(string filePath, IPreviewHandler handler)
     {
         _currentFilePath = filePath;
         if (_isFullscreen) ExitFullscreen();
         ResetZoom();
+        if (_wheelHandler != null) { ContentScroll.PreviewMouseWheel -= _wheelHandler; _wheelHandler = null; }
         ContentScroll.Visibility = Visibility.Collapsed;
         PreviewContent.Content = null;
         LoadingPane.Visibility = Visibility.Visible;
@@ -79,7 +84,9 @@ public partial class PreviewWindow : Window
     {
         try
         {
+            int version = ++_loadVersion;
             var content = await handler.CreatePreviewAsync(filePath);
+            if (version != _loadVersion) return;
             PreviewContent.Content = content;
 
             // Wire up zoom + show pixel dimensions for images
@@ -103,13 +110,16 @@ public partial class PreviewWindow : Window
 
     // ── Zoom / Pan ───────────────────────────────────────────────────────────
 
+    private MouseWheelEventHandler? _wheelHandler;
+
     private void SetupImageZoom(WpfImage image)
     {
         _zoomTransform = new ScaleTransform(1, 1);
         image.LayoutTransform = _zoomTransform;
 
-        // Mouse wheel → zoom
-        ContentScroll.PreviewMouseWheel += (_, e) =>
+        // Mouse wheel → zoom (replace the previous image's handler, do not stack them)
+        if (_wheelHandler != null) ContentScroll.PreviewMouseWheel -= _wheelHandler;
+        _wheelHandler = (_, e) =>
         {
             _zoomScale = e.Delta > 0
                 ? Math.Min(_zoomScale * 1.12, 8.0)
@@ -119,6 +129,7 @@ public partial class PreviewWindow : Window
             image.Cursor = _zoomScale > 1.0 ? WpfCursors.SizeAll : WpfCursors.Arrow;
             e.Handled = true;
         };
+        ContentScroll.PreviewMouseWheel += _wheelHandler;
 
         // Left-drag to pan when zoomed; double-click to reset
         image.MouseDown += (_, e) =>

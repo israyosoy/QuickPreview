@@ -9,7 +9,7 @@ public class WordDocHandler : IDocumentHandler
     {
         try
         {
-            using var stream = File.OpenRead(filePath);
+            using var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
             var result = new DocumentConverter().ConvertToHtml(stream);
 
             string css = """

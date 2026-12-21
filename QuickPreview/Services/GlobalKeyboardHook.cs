@@ -25,8 +25,6 @@ public sealed class GlobalKeyboardHook : IDisposable
     public event Action? FullscreenToggleRequested;
 
     public Func<bool>? IsPreviewOpen { get; set; }
-    // True when the preview window itself is the foreground (active) window.
-    public Func<bool>? IsPreviewWindowForeground { get; set; }
 
     private readonly LowLevelKeyboardProc _proc;
     private IntPtr _hookId = IntPtr.Zero;
@@ -46,24 +44,10 @@ public sealed class GlobalKeyboardHook : IDisposable
             bool isKeyDown = wParam == (IntPtr)WM_KEYDOWN;
             bool isKeyUp = wParam == (IntPtr)WM_KEYUP;
 
-            if (vkCode == VK_ESCAPE && isKeyDown)
+            bool isPreviewKey = vkCode is VK_ESCAPE or VK_LEFT or VK_UP or VK_RIGHT or VK_DOWN or VK_F;
+
+            if (vkCode == VK_SPACE)
             {
-                EscapePressed?.Invoke();
-            }
-            else if (vkCode == VK_SPACE)
-            {
-                bool hasPreview = IsPreviewOpen?.Invoke() == true;
-                bool foregroundIsExplorer = IsForegroundWindowExplorer() && !IsTypingInTextBox();
-                bool foregroundIsPreview  = IsPreviewWindowForeground?.Invoke() == true;
-                // Only handle Space when the user is actually in Explorer or in the preview window;
-                // if the preview went behind another app, let Space pass through to that app.
-                bool canActivate = foregroundIsExplorer || (hasPreview && foregroundIsPreview);
-                if (isKeyDown && !_spaceDown && canActivate)
-                {
-                    _spaceDown = true;
-                    SpacePressed?.Invoke();
-                    return (IntPtr)1;
-                }
                 if (isKeyUp && _spaceDown)
                 {
                     _spaceDown = false;
@@ -71,25 +55,40 @@ public sealed class GlobalKeyboardHook : IDisposable
                 }
                 if (_spaceDown)
                     return (IntPtr)1;
+                if (isKeyDown && !HasModifier() && OwnsKeyboard())
+                {
+                    _spaceDown = true;
+                    SpacePressed?.Invoke();
+                    return (IntPtr)1;
+                }
             }
-            else if ((vkCode == VK_LEFT || vkCode == VK_RIGHT || vkCode == VK_UP || vkCode == VK_DOWN)
-                     && isKeyDown && IsPreviewOpen?.Invoke() == true
-                     && (IsForegroundWindowExplorer() || IsPreviewWindowForeground?.Invoke() == true))
+            // Ctrl/Alt/Win shortcuts (Ctrl+F, Alt+←…) always pass through.
+            else if (isPreviewKey && isKeyDown && IsPreviewOpen?.Invoke() == true
+                     && !HasModifier() && OwnsKeyboard())
             {
-                if (vkCode == VK_LEFT || vkCode == VK_UP) PrevFileRequested?.Invoke();
+                if (vkCode == VK_ESCAPE) EscapePressed?.Invoke();
+                else if (vkCode == VK_F) FullscreenToggleRequested?.Invoke();
+                else if (vkCode is VK_LEFT or VK_UP) PrevFileRequested?.Invoke();
                 else NextFileRequested?.Invoke();
-                return (IntPtr)1;
-            }
-            else if (vkCode == VK_F && isKeyDown && IsPreviewOpen?.Invoke() == true
-                     && (IsForegroundWindowExplorer() || IsPreviewWindowForeground?.Invoke() == true))
-            {
-                FullscreenToggleRequested?.Invoke();
                 return (IntPtr)1;
             }
         }
 
         return CallNextHookEx(_hookId, nCode, wParam, lParam);
     }
+
+    // Explorer/Desktop (not while renaming or searching) or one of our own windows.
+    private static bool OwnsKeyboard() =>
+        WindowFocus.IsOurProcessForeground()
+        || (IsForegroundWindowExplorer() && !IsTypingInTextBox());
+
+    private static bool HasModifier() =>
+        IsDown(0x11) || IsDown(0x12) || IsDown(0x5B) || IsDown(0x5C);   // Ctrl, Alt, LWin, RWin
+
+    private static bool IsDown(int vk) => (GetAsyncKeyState(vk) & 0x8000) != 0;
+
+    [DllImport("user32.dll")]
+    private static extern short GetAsyncKeyState(int vKey);
 
     private static bool IsForegroundWindowExplorer()
     {

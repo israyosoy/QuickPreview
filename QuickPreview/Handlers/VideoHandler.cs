@@ -158,19 +158,10 @@ public class VideoHandler : IPreviewHandler
         };
 
         // ── Seek ─────────────────────────────────────────────────────────────
-        slider.PreviewMouseLeftButtonDown += (_, _) => isSeeking = true;
-        slider.PreviewMouseLeftButtonUp += (_, _) =>
-        {
-            isSeeking = false;
-            if (media.NaturalDuration.HasTimeSpan)
-                media.Position = TimeSpan.FromSeconds(slider.Value);
-        };
-        slider.AddHandler(Thumb.DragCompletedEvent, new DragCompletedEventHandler((_, _) =>
-        {
-            isSeeking = false;
-            if (media.NaturalDuration.HasTimeSpan)
-                media.Position = TimeSpan.FromSeconds(slider.Value);
-        }));
+        SeekBar.Attach(slider, media, value => isSeeking = value);
+
+        // Without this, audio keeps playing after moving to another file with the arrows.
+        media.Unloaded += (_, _) => { timer.Stop(); media.Stop(); media.Close(); };
 
         // ── Cleanup ──────────────────────────────────────────────────────────
         // Unloaded fires too late / unreliably on window close; hook Window.Closed instead.

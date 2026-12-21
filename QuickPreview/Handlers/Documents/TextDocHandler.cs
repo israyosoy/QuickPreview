@@ -19,7 +19,7 @@ public class TextDocHandler : IDocumentHandler
             if (size > MaxBytes)
             {
                 var lines = new List<string>(MaxLines);
-                using var sr = new StreamReader(filePath, detectEncodingFromByteOrderMarks: true);
+                using var sr = TextEncodingDetector.Open(filePath);
                 while (lines.Count < MaxLines && sr.ReadLine() is string ln)
                     lines.Add(ln);
                 truncated = !sr.EndOfStream;
@@ -29,7 +29,7 @@ public class TextDocHandler : IDocumentHandler
             {
                 // detectEncodingFromByteOrderMarks handles UTF-8, UTF-16, UTF-32 BOM;
                 // falls back to UTF-8 for files without BOM (correct for most source/XML)
-                using var sr = new StreamReader(filePath, detectEncodingFromByteOrderMarks: true);
+                using var sr = TextEncodingDetector.Open(filePath);
                 text = sr.ReadToEnd();
             }
 

@@ -8,6 +8,22 @@ Todas las versiones de QuickPreview y los cambios que incluye cada una.
 
 ---
 
+## [1.0.6] — 2026-12-21
+
+### Corregido
+- La vista previa se abre al frente y con el foco.
+- Los atajos solo actúan si el Explorador o la vista previa tienen el teclado; ya no se quedan con teclas de otras apps.
+- TXT, XML, CSV, XLSX, DOCX y LOG ya no fallan: el filtro de navegación cancelaba el contenido propio.
+- Documentos de más de 2 MB de HTML, archivos con `#` en el nombre y texto ANSI.
+- Barra de avance de video y audio; el audio se detiene al cambiar de archivo.
+- Las flechas siguen el orden de la carpeta (nombre, fecha, etc.), incluido el Escritorio y las pestañas de Windows 11.
+
+### Añadido
+- Vista previa de `.xls`.
+- Registro local de errores en `%LOCALAPPDATA%\QuickPreview\error.log`.
+
+---
+
 ## [1.0.5] — 2026-08-02
 
 ### Añadido

@@ -17,6 +17,7 @@ public partial class App : System.Windows.Application
     private GlobalKeyboardHook _keyboardHook = null!;
     private Window? _currentPreview;
     private string? _currentFilePath;
+    private IntPtr _sourceWindow;   // Explorer window / desktop the preview came from
     private volatile bool _hasPreview;
     private Mutex? _singleInstanceMutex;
 
@@ -34,22 +35,25 @@ public partial class App : System.Windows.Application
 
         // Catch all unhandled exceptions so the app never vanishes silently
         AppDomain.CurrentDomain.UnhandledException += (_, ex) =>
+        {
+            ErrorLog.Write("AppDomain", ex.ExceptionObject);
             ShowFatalError(ex.ExceptionObject?.ToString() ?? "Error desconocido");
+        };
         DispatcherUnhandledException += (_, ex) =>
         {
             ex.Handled = true;
+            ErrorLog.Write("Dispatcher", ex.Exception);
             ShowFatalError(ex.Exception.Message);
         };
         TaskScheduler.UnobservedTaskException += (_, ex) =>
         {
             ex.SetObserved();
-            // Background task errors are silent — only log, don't interrupt the user
+            ErrorLog.Write("Task", ex.Exception);
         };
 
         InitializeTrayIcon();
         _keyboardHook = new GlobalKeyboardHook();
         _keyboardHook.IsPreviewOpen = () => _hasPreview;
-        _keyboardHook.IsPreviewWindowForeground = () => _currentPreview?.IsActive == true;
         _keyboardHook.SpacePressed += () => Dispatcher.BeginInvoke(OnSpacePressed);
         _keyboardHook.EscapePressed += () => Dispatcher.BeginInvoke(OnEscapePressed);
         _keyboardHook.PrevFileRequested += () => Dispatcher.BeginInvoke(() => NavigatePreview(-1));
@@ -125,7 +129,7 @@ public partial class App : System.Windows.Application
             "  F              — pantalla completa\n" +
             "  ↗ (barra)      — abrir con app predeterminada\n\n" +
             "Código abierto · Licencia MIT · Uso libre\n" +
-            "github.com/QuickPreview/QuickPreview",
+            "github.com/israyosoy/QuickPreview",
             "QuickPreview",
             System.Windows.MessageBoxButton.OK,
             System.Windows.MessageBoxImage.Information);
@@ -202,10 +206,11 @@ public partial class App : System.Windows.Application
     {
         if (_hasPreview) { CloseCurrentPreview(); return; }
 
-        string? filePath = ExplorerFileDetector.GetSelectedFilePath();
-        if (filePath == null || !File.Exists(filePath)) return;
+        var selection = ExplorerFileDetector.GetSelection();
+        if (selection == null || !File.Exists(selection.Path)) return;
 
-        OpenPreview(filePath);
+        _sourceWindow = selection.Window;
+        OpenPreview(selection.Path);
     }
 
     private void OnEscapePressed() => CloseCurrentPreview();
@@ -219,14 +224,21 @@ public partial class App : System.Windows.Application
     {
         if (_currentFilePath == null) return;
 
-        string dir = Path.GetDirectoryName(_currentFilePath) ?? "";
-        if (!Directory.Exists(dir)) return;
-
-        var files = Directory.EnumerateFiles(dir)
-            .Where(f => FileTypeRouter.GetImageVideoHandler(f) != null
-                     || FileTypeRouter.GetDocumentHandler(f) != null)
-            .OrderBy(f => Path.GetFileName(f), StringComparer.OrdinalIgnoreCase)
+        // Read the view again on every step so a re-sort in Explorer is respected.
+        var files = ExplorerFileDetector.GetItemsInViewOrder(_sourceWindow)
+            .Where(f => File.Exists(f) && IsSupported(f))
             .ToList();
+
+        // Source window closed or navigated elsewhere: fall back to the folder by name.
+        if (!files.Contains(_currentFilePath, StringComparer.OrdinalIgnoreCase))
+        {
+            string dir = Path.GetDirectoryName(_currentFilePath) ?? "";
+            if (!Directory.Exists(dir)) return;
+            files = Directory.EnumerateFiles(dir)
+                .Where(IsSupported)
+                .OrderBy(f => Path.GetFileName(f), StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
 
         int idx = files.FindIndex(f => string.Equals(f, _currentFilePath, StringComparison.OrdinalIgnoreCase));
         if (idx < 0) return;
@@ -241,11 +253,12 @@ public partial class App : System.Windows.Application
         var imageHandler = FileTypeRouter.GetImageVideoHandler(nextFile);
         if (imageHandler != null)
         {
-            if (_currentPreview is PreviewWindow pw)
+            // A transparent window cannot be reused for video (software rendering).
+            if (_currentPreview is PreviewWindow pw && pw.CanHost(imageHandler))
                 _ = pw.NavigateAsync(nextFile, imageHandler);
             else
                 OpenPreview(nextFile);
-            PreloadAdjacentImages(nextFile);
+            PreloadAdjacentImages(files, next);
             return;
         }
 
@@ -261,54 +274,55 @@ public partial class App : System.Windows.Application
 
     // ── Preview lifecycle ─────────────────────────────────────────────────────
 
+    private static bool IsSupported(string path) =>
+        FileTypeRouter.GetImageVideoHandler(path) != null
+        || FileTypeRouter.GetDocumentHandler(path) != null;
+
     private void OpenPreview(string filePath)
     {
-        var imageHandler = FileTypeRouter.GetImageVideoHandler(filePath);
-        if (imageHandler != null)
+        Window? win = null;
+        try
         {
-            var win = new PreviewWindow(filePath, imageHandler);
-            RegisterPreview(win, filePath);
-            win.Show();
-            return;
-        }
+            var imageHandler = FileTypeRouter.GetImageVideoHandler(filePath);
+            var docHandler = FileTypeRouter.GetDocumentHandler(filePath);
+            if (imageHandler != null) win = new PreviewWindow(filePath, imageHandler);
+            else if (docHandler != null) win = new DocumentPreviewWindow(filePath, docHandler);
+            else return;
 
-        var docHandler = FileTypeRouter.GetDocumentHandler(filePath);
-        if (docHandler != null)
-        {
-            var win = new DocumentPreviewWindow(filePath, docHandler);
             RegisterPreview(win, filePath);
             win.Show();
+            WindowFocus.BringToFront(win);
+        }
+        catch (Exception ex)
+        {
+            // Never leave a half-open preview that keeps capturing keys.
+            ErrorLog.Write("OpenPreview", ex);
+            win?.Close();
+            ShowFatalError(ex.Message);
         }
     }
 
     private void RegisterPreview(Window win, string filePath)
     {
-        CloseCurrentPreview();
+        CloseCurrentPreview(restoreFocus: false);
         _currentPreview = win;
         _currentFilePath = filePath;
         _hasPreview = true;
         win.Closed += (_, _) =>
         {
+            if (!ReferenceEquals(_currentPreview, win)) return;
             _currentPreview = null;
             _currentFilePath = null;
             _hasPreview = false;
         };
-        PreloadAdjacentImages(filePath);
+        var items = ExplorerFileDetector.GetItemsInViewOrder(_sourceWindow);
+        PreloadAdjacentImages(items, items.FindIndex(f => string.Equals(f, filePath, StringComparison.OrdinalIgnoreCase)));
     }
 
-    // Warm the bitmap cache for the 2 files before and after the current one.
-    // Runs entirely on background threads; errors are silently ignored.
-    private static void PreloadAdjacentImages(string currentFile)
+    // Warm the bitmap cache for the 2 files before and after the current one,
+    // in the same order the user sees. Errors are silently ignored.
+    private static void PreloadAdjacentImages(List<string> files, int idx)
     {
-        string dir = Path.GetDirectoryName(currentFile) ?? "";
-        if (!Directory.Exists(dir)) return;
-
-        var files = Directory.EnumerateFiles(dir)
-            .Where(f => FileTypeRouter.GetImageVideoHandler(f) is ImageHandler)
-            .OrderBy(f => Path.GetFileName(f), StringComparer.OrdinalIgnoreCase)
-            .ToList();
-
-        int idx = files.FindIndex(f => string.Equals(f, currentFile, StringComparison.OrdinalIgnoreCase));
         if (idx < 0) return;
 
         foreach (int offset in new[] { 1, -1, 2, -2 })
@@ -316,6 +330,7 @@ public partial class App : System.Windows.Application
             int ni = idx + offset;
             if (ni < 0 || ni >= files.Count) continue;
             string path = files[ni];
+            if (FileTypeRouter.GetImageVideoHandler(path) is not ImageHandler) continue;
             if (LruBitmapCache.Instance.Contains(path)) continue;
             Task.Run(() =>
             {
@@ -325,13 +340,16 @@ public partial class App : System.Windows.Application
         }
     }
 
-    private void CloseCurrentPreview()
+    private void CloseCurrentPreview(bool restoreFocus = true)
     {
         if (_currentPreview == null) return;
+        bool wasForeground = WindowFocus.IsOurProcessForeground();
         _currentPreview.Close();
         _currentPreview = null;
         _currentFilePath = null;
         _hasPreview = false;
+        // Give the keyboard back to Explorer, only if we were the ones holding it.
+        if (restoreFocus && wasForeground) WindowFocus.Restore(_sourceWindow);
     }
 
     protected override void OnExit(ExitEventArgs e)

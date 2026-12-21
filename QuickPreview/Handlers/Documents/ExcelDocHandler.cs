@@ -1,4 +1,5 @@
 using ClosedXML.Excel;
+using System.IO;
 using System.Text;
 
 namespace QuickPreview.Handlers.Documents;
@@ -12,7 +13,12 @@ public class ExcelDocHandler : IDocumentHandler
     {
         try
         {
-            using var wb = new XLWorkbook(filePath);
+            if (Path.GetExtension(filePath).Equals(".xls", StringComparison.OrdinalIgnoreCase))
+                return new DocumentContent(LegacyExcel.ToHtml(filePath), null);
+
+            // Shared read: the workbook may be open in Excel right now.
+            using var file = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            using var wb = new XLWorkbook(file);
             var sheets = wb.Worksheets.ToList();
             bool multiSheet = sheets.Count > 1;
 

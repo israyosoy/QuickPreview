@@ -19,7 +19,7 @@ public class AiDocHandler : IDocumentHandler
             try { File.Copy(filePath, tmp, overwrite: true); }
             catch { return await _unsupported.PrepareAsync(filePath); }
 
-            return new DocumentContent(null, "file:///" + tmp.Replace('\\', '/'));
+            return new DocumentContent(null, new Uri(tmp).AbsoluteUri);
         }
 
         return await _unsupported.PrepareAsync(filePath);
