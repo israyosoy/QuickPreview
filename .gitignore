@@ -1,0 +1,37 @@
+# Build outputs
+**/bin/
+**/obj/
+publish/
+publish-msix/
+staging-msix/
+**/..publish/
+*.msix
+*.msixbundle
+
+# Generated assets (regenerar con GenerateAssets.ps1)
+QuickPreview/Assets/
+
+# Test signing certificate (local-only, regenerado por Pack-MSIX.ps1)
+Package/QuickPreview_TestCert.pfx
+Package/QuickPreview_TestCert.cer
+
+# Visual Studio
+.vs/
+*.user
+*.suo
+*.userprefs
+
+# Rider
+.idea/
+
+# NuGet
+*.nupkg
+packages/
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs
+*.log

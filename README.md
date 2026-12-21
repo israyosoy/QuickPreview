@@ -4,7 +4,7 @@
 
 Selecciona un archivo en el Explorador y presiona `Espacio` — aparece una ventana de preview sin necesidad de abrir ninguna aplicación. Igual que Quick Look en macOS, pero nativo en Windows.
 
-> Disponible gratis en la [Microsoft Store](#)
+> Disponible gratis en la [Microsoft Store](https://apps.microsoft.com/detail/9NN60HNJ0GQP)
 
 ---
 
@@ -46,7 +46,9 @@ QuickPreview **nunca ejecuta** el contenido de los archivos que previsualiza:
 
 ## Instalación
 
-### Desde la Microsoft Store *(próximamente)*
+### Desde la Microsoft Store
+
+[Descargar QuickPreview](https://apps.microsoft.com/detail/9NN60HNJ0GQP)
 
 ### Desde el código fuente
 
