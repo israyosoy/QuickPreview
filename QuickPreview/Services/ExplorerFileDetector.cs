@@ -64,7 +64,7 @@ public static class ExplorerFileDetector
         if (name is "Progman" or "WorkerW")
         {
             object loc = 0, root = Type.Missing;
-            windows.FindWindowSW(ref loc, ref root, SWC_DESKTOP, out _, SWFO_NEEDDISPATCH, out object desktop);
+            object desktop = windows.FindWindowSW(ref loc, ref root, SWC_DESKTOP, out _, SWFO_NEEDDISPATCH);
             return ViewOf(desktop, out _);
         }
 
