@@ -7,7 +7,7 @@
         AllowsTransparency="False"
         Background="#1E1E1E"
         ShowInTaskbar="False"
-        ShowActivated="True"
+        ShowActivated="False"
         Topmost="False"
         ResizeMode="CanResize"
         Width="1020"
