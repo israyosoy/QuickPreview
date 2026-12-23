@@ -1,4 +1,4 @@
-#Requires -Version 5.1
+﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
     Genera el paquete MSIX de QuickPreview listo para subir a la Microsoft Store.

@@ -1,4 +1,4 @@
-#Requires -Version 5.1
+﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
     Genera todos los assets visuales de QuickPreview (iconos PNG + ICO).
