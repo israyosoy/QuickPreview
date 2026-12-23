@@ -15,6 +15,7 @@ public partial class App : System.Windows.Application
 {
     private NotifyIcon _trayIcon = null!;
     private GlobalKeyboardHook _keyboardHook = null!;
+    private PreviewStacking? _stacking;
     private Window? _currentPreview;
     private string? _currentFilePath;
     private IntPtr _sourceWindow;   // Explorer window / desktop the preview came from
@@ -52,6 +53,7 @@ public partial class App : System.Windows.Application
         };
 
         InitializeTrayIcon();
+        _stacking = new PreviewStacking(() => _currentPreview);
         _keyboardHook = new GlobalKeyboardHook();
         _keyboardHook.IsPreviewOpen = () => _hasPreview;
         _keyboardHook.SpacePressed += () => Dispatcher.BeginInvoke(OnSpacePressed);
@@ -291,7 +293,7 @@ public partial class App : System.Windows.Application
 
             RegisterPreview(win, filePath);
             win.Show();
-            WindowFocus.BringToFront(win);
+            _stacking?.Raise(win);
         }
         catch (Exception ex)
         {
@@ -360,6 +362,7 @@ public partial class App : System.Windows.Application
             _trayIcon.Dispose();
         }
         _keyboardHook?.Dispose();
+        _stacking?.Dispose();
         if (_singleInstanceMutex != null)
         {
             try { _singleInstanceMutex.ReleaseMutex(); } catch { }
