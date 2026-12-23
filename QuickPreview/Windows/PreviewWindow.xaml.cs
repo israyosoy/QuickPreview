@@ -88,6 +88,7 @@ public partial class PreviewWindow : Window
             var content = await handler.CreatePreviewAsync(filePath);
             if (version != _loadVersion) return;
             PreviewContent.Content = content;
+            if (_isFullscreen) ScaleContent(true);
 
             // Wire up zoom + show pixel dimensions for images
             if (content is WpfImage img && img.Source is BitmapSource bmp && bmp.PixelWidth > 0)
@@ -211,6 +212,7 @@ public partial class PreviewWindow : Window
             img.MaxHeight = double.PositiveInfinity;
         }
 
+        ScaleContent(true);
         WindowState = WindowState.Maximized;
         RootBorder.CornerRadius = new CornerRadius(0);
         ((DropShadowEffect)RootBorder.Effect).Opacity = 0;
@@ -220,6 +222,7 @@ public partial class PreviewWindow : Window
     private void ExitFullscreen()
     {
         WindowState = WindowState.Normal;
+        ScaleContent(false);
 
         ContentRow.Height = GridLength.Auto;
         ContentScroll.MaxWidth  = 960;
@@ -239,6 +242,23 @@ public partial class PreviewWindow : Window
         ((DropShadowEffect)RootBorder.Effect).Opacity = 0.6;
         SizeToContent = SizeToContent.WidthAndHeight;
         _isFullscreen = false;
+    }
+
+    // A scrolling ScrollViewer measures with infinite space, so nothing can stretch
+    // inside it: turn scrolling off while scalable content is fullscreen.
+    private void ScaleContent(bool fullscreen)
+    {
+        var scalable = PreviewContent.Content as IScalablePreview;
+        bool stretch = fullscreen && scalable != null;
+        var bars = stretch ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Auto;
+        ContentScroll.HorizontalScrollBarVisibility = bars;
+        ContentScroll.VerticalScrollBarVisibility = bars;
+        PreviewContent.HorizontalAlignment = stretch ? System.Windows.HorizontalAlignment.Stretch : System.Windows.HorizontalAlignment.Center;
+        PreviewContent.VerticalAlignment = stretch ? System.Windows.VerticalAlignment.Stretch : System.Windows.VerticalAlignment.Center;
+        PreviewContent.HorizontalContentAlignment = System.Windows.HorizontalAlignment.Stretch;
+        PreviewContent.VerticalContentAlignment = System.Windows.VerticalAlignment.Stretch;
+        PreviewContent.Margin = new Thickness(stretch ? 0 : 16);
+        scalable?.SetFullscreen(fullscreen);
     }
 
     // ── Open with default app ────────────────────────────────────────────────

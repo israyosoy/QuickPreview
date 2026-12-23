@@ -35,13 +35,7 @@ public class AudioHandler : IPreviewHandler
         var playBtn = BuildButton("▶");
         var muteBtn = BuildButton("🔊");
 
-        var slider = new Slider
-        {
-            Minimum = 0, Maximum = 100, Value = 0,
-            IsMoveToPointEnabled = true,
-            Margin = new Thickness(6, 0, 6, 0),
-            VerticalAlignment = WpfVerticalAlignment.Center
-        };
+        var slider = new SeekBar();
 
         var timeLabel = new TextBlock
         {
@@ -128,7 +122,7 @@ public class AudioHandler : IPreviewHandler
         outer.Children.Add(controlPanel);
 
         // ── State / events ────────────────────────────────────────────────────
-        bool isPlaying = false, isMuted = false, isSeeking = false;
+        bool isPlaying = false, isMuted = false;
         var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
 
         media.MediaOpened += (_, _) =>
@@ -146,7 +140,7 @@ public class AudioHandler : IPreviewHandler
 
         timer.Tick += (_, _) =>
         {
-            if (isSeeking || !media.NaturalDuration.HasTimeSpan) return;
+            if (slider.IsDragging || !media.NaturalDuration.HasTimeSpan) return;
             slider.Value = media.Position.TotalSeconds;
             timeLabel.Text = $"{Fmt(media.Position)} / {Fmt(media.NaturalDuration.TimeSpan)}";
         };
@@ -162,7 +156,11 @@ public class AudioHandler : IPreviewHandler
             isMuted = !isMuted; media.IsMuted = isMuted;
             muteBtn.Content = isMuted ? "🔇" : "🔊";
         };
-        SeekBar.Attach(slider, media, value => isSeeking = value);
+        slider.Bind(media, () => isPlaying, position =>
+        {
+            if (media.NaturalDuration.HasTimeSpan)
+                timeLabel.Text = $"{Fmt(position)} / {Fmt(media.NaturalDuration.TimeSpan)}";
+        });
 
         // Without this, audio keeps playing after moving to another file with the arrows.
         media.Unloaded += (_, _) => { timer.Stop(); media.Stop(); media.Close(); };

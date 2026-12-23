@@ -21,7 +21,7 @@ public class VideoHandler : IPreviewHandler
 
     private UIElement CreateVideoUI(string filePath)
     {
-        var container = new Grid();
+        var container = new VideoView();
         container.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         container.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
@@ -40,20 +40,13 @@ public class VideoHandler : IPreviewHandler
         };
 
         videoBg.Child = media;
+        container.Media = media;
 
         // ── Controls ────────────────────────────────────────────────────────
         var playBtn = BuildButton("▶");
         var muteBtn = BuildButton("🔊");
 
-        var slider = new Slider
-        {
-            Minimum = 0,
-            Maximum = 100,
-            Value = 0,
-            IsMoveToPointEnabled = true,
-            Margin = new Thickness(6, 0, 6, 0),
-            VerticalAlignment = WpfVerticalAlignment.Center
-        };
+        var slider = new SeekBar();
 
         var timeLabel = new TextBlock
         {
@@ -80,7 +73,6 @@ public class VideoHandler : IPreviewHandler
         // ── State ────────────────────────────────────────────────────────────
         bool isPlaying = false;
         bool isMuted = false;
-        bool isSeeking = false;
 
         var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
 
@@ -93,8 +85,7 @@ public class VideoHandler : IPreviewHandler
                 const double MaxW = 960, MaxH = 640;
                 double scale = Math.Min(MaxW / media.NaturalVideoWidth, MaxH / media.NaturalVideoHeight);
                 scale = Math.Min(scale, 1.0);
-                media.Width = media.NaturalVideoWidth * scale;
-                media.Height = media.NaturalVideoHeight * scale;
+                container.SetWindowedSize(media.NaturalVideoWidth * scale, media.NaturalVideoHeight * scale);
             }
 
             if (media.NaturalDuration.HasTimeSpan)
@@ -136,7 +127,7 @@ public class VideoHandler : IPreviewHandler
         // ── Timer ────────────────────────────────────────────────────────────
         timer.Tick += (_, _) =>
         {
-            if (isSeeking || !media.NaturalDuration.HasTimeSpan) return;
+            if (slider.IsDragging || !media.NaturalDuration.HasTimeSpan) return;
             slider.Value = media.Position.TotalSeconds;
             timeLabel.Text = $"{FormatTime(media.Position)} / {FormatTime(media.NaturalDuration.TimeSpan)}";
         };
@@ -158,7 +149,11 @@ public class VideoHandler : IPreviewHandler
         };
 
         // ── Seek ─────────────────────────────────────────────────────────────
-        SeekBar.Attach(slider, media, value => isSeeking = value);
+        slider.Bind(media, () => isPlaying, position =>
+        {
+            if (media.NaturalDuration.HasTimeSpan)
+                timeLabel.Text = $"{FormatTime(position)} / {FormatTime(media.NaturalDuration.TimeSpan)}";
+        });
 
         // Without this, audio keeps playing after moving to another file with the arrows.
         media.Unloaded += (_, _) => { timer.Stop(); media.Stop(); media.Close(); };
@@ -177,7 +172,29 @@ public class VideoHandler : IPreviewHandler
         return container;
     }
 
-    private static Grid BuildControlRow(WpfButton playBtn, Slider slider, TextBlock timeLabel, WpfButton muteBtn)
+    // The video keeps a fixed size in the window and stretches in fullscreen.
+    private sealed class VideoView : Grid, IScalablePreview
+    {
+        public MediaElement? Media;
+        private double _width = 854, _height = 480;
+        private bool _fullscreen;
+
+        public void SetWindowedSize(double width, double height)
+        {
+            (_width, _height) = (width, height);
+            SetFullscreen(_fullscreen);
+        }
+
+        public void SetFullscreen(bool fullscreen)
+        {
+            _fullscreen = fullscreen;
+            if (Media == null) return;
+            Media.Width = fullscreen ? double.NaN : _width;
+            Media.Height = fullscreen ? double.NaN : _height;
+        }
+    }
+
+    private static Grid BuildControlRow(WpfButton playBtn, SeekBar slider, TextBlock timeLabel, WpfButton muteBtn)
     {
         var g = new Grid();
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
