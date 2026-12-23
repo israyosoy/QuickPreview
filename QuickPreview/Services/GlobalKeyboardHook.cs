@@ -63,8 +63,10 @@ public sealed class GlobalKeyboardHook : IDisposable
                 }
             }
             // Ctrl/Alt/Win shortcuts (Ctrl+F, Alt+←…) always pass through.
+            // In Explorer the arrows move the selection and the preview follows it.
             else if (isPreviewKey && isKeyDown && IsPreviewOpen?.Invoke() == true
-                     && !HasModifier() && OwnsKeyboard())
+                     && !HasModifier() && OwnsKeyboard()
+                     && (vkCode is VK_ESCAPE or VK_F || WindowFocus.IsOurProcessForeground()))
             {
                 if (vkCode == VK_ESCAPE) EscapePressed?.Invoke();
                 else if (vkCode == VK_F) FullscreenToggleRequested?.Invoke();
@@ -78,6 +80,8 @@ public sealed class GlobalKeyboardHook : IDisposable
     }
 
     // Explorer/Desktop (not while renaming or searching) or one of our own windows.
+    public static bool IsExplorerActive() => IsForegroundWindowExplorer() && !IsTypingInTextBox();
+
     private static bool OwnsKeyboard() =>
         WindowFocus.IsOurProcessForeground()
         || (IsForegroundWindowExplorer() && !IsTypingInTextBox());

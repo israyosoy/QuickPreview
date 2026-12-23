@@ -16,6 +16,8 @@ public partial class App : System.Windows.Application
     private NotifyIcon _trayIcon = null!;
     private GlobalKeyboardHook _keyboardHook = null!;
     private PreviewStacking? _stacking;
+    private System.Windows.Threading.DispatcherTimer? _selectionWatch;
+    private string? _lastSelection;  // only a change of selection switches the preview
     private Window? _currentPreview;
     private string? _currentFilePath;
     private IntPtr _sourceWindow;   // Explorer window / desktop the preview came from
@@ -54,6 +56,8 @@ public partial class App : System.Windows.Application
 
         InitializeTrayIcon();
         _stacking = new PreviewStacking(() => _currentPreview);
+        _selectionWatch = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
+        _selectionWatch.Tick += (_, _) => FollowSelection();
         _keyboardHook = new GlobalKeyboardHook();
         _keyboardHook.IsPreviewOpen = () => _hasPreview;
         _keyboardHook.SpacePressed += () => Dispatcher.BeginInvoke(OnSpacePressed);
@@ -212,6 +216,7 @@ public partial class App : System.Windows.Application
         if (selection == null || !File.Exists(selection.Path)) return;
 
         _sourceWindow = selection.Window;
+        _lastSelection = selection.Path;
         OpenPreview(selection.Path);
     }
 
@@ -248,30 +253,52 @@ public partial class App : System.Windows.Application
         int next = idx + delta;
         if (next < 0 || next >= files.Count) return;
 
-        string nextFile = files[next];
-        _currentFilePath = nextFile;
+        ShowFile(files[next]);
+        PreloadAdjacentImages(files, next);
+    }
 
-        // Reuse the current window type instead of closing and reopening (no flash)
-        var imageHandler = FileTypeRouter.GetImageVideoHandler(nextFile);
+    // Follow the Explorer selection (mouse or keyboard) while a preview is open.
+    private void FollowSelection()
+    {
+        if (!_hasPreview || !GlobalKeyboardHook.IsExplorerActive()) return;
+
+        var selection = ExplorerFileDetector.GetSelection();
+        if (selection == null || selection.Path == _lastSelection) return;
+        _lastSelection = selection.Path;
+
+        if (selection.Path == _currentFilePath || !File.Exists(selection.Path) || !IsSupported(selection.Path)) return;
+
+        _sourceWindow = selection.Window;
+        ShowFile(selection.Path);
+
+        var items = ExplorerFileDetector.GetItemsInViewOrder(_sourceWindow);
+        PreloadAdjacentImages(items, items.FindIndex(f => string.Equals(f, selection.Path, StringComparison.OrdinalIgnoreCase)));
+    }
+
+    // Reuses the current window when it can host the file (no flash).
+    private void ShowFile(string path)
+    {
+        var imageHandler = FileTypeRouter.GetImageVideoHandler(path);
         if (imageHandler != null)
         {
             // A transparent window cannot be reused for video (software rendering).
             if (_currentPreview is PreviewWindow pw && pw.CanHost(imageHandler))
-                _ = pw.NavigateAsync(nextFile, imageHandler);
-            else
-                OpenPreview(nextFile);
-            PreloadAdjacentImages(files, next);
+            {
+                _currentFilePath = path;
+                _ = pw.NavigateAsync(path, imageHandler);
+            }
+            else OpenPreview(path);
             return;
         }
 
-        var docHandler = FileTypeRouter.GetDocumentHandler(nextFile);
-        if (docHandler != null)
+        var docHandler = FileTypeRouter.GetDocumentHandler(path);
+        if (docHandler == null) return;
+        if (_currentPreview is DocumentPreviewWindow dpw)
         {
-            if (_currentPreview is DocumentPreviewWindow dpw)
-                _ = dpw.NavigateAsync(nextFile, docHandler);
-            else
-                OpenPreview(nextFile);
+            _currentFilePath = path;
+            _ = dpw.NavigateAsync(path, docHandler);
         }
+        else OpenPreview(path);
     }
 
     // ── Preview lifecycle ─────────────────────────────────────────────────────
@@ -310,12 +337,14 @@ public partial class App : System.Windows.Application
         _currentPreview = win;
         _currentFilePath = filePath;
         _hasPreview = true;
+        _selectionWatch?.Start();
         win.Closed += (_, _) =>
         {
             if (!ReferenceEquals(_currentPreview, win)) return;
             _currentPreview = null;
             _currentFilePath = null;
             _hasPreview = false;
+            _selectionWatch?.Stop();
         };
         var items = ExplorerFileDetector.GetItemsInViewOrder(_sourceWindow);
         PreloadAdjacentImages(items, items.FindIndex(f => string.Equals(f, filePath, StringComparison.OrdinalIgnoreCase)));
@@ -350,6 +379,7 @@ public partial class App : System.Windows.Application
         _currentPreview = null;
         _currentFilePath = null;
         _hasPreview = false;
+        _selectionWatch?.Stop();
         // Give the keyboard back to Explorer, only if we were the ones holding it.
         if (restoreFocus && wasForeground) WindowFocus.Restore(_sourceWindow);
     }

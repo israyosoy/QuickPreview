@@ -19,6 +19,7 @@ Todas las versiones de QuickPreview y los cambios que incluye cada una.
 - Las flechas siguen el orden de la carpeta (nombre, fecha, etc.), incluido el Escritorio y las pestañas de Windows 11.
 
 ### Añadido
+- El preview sigue la selección del Explorador (clic o flechas) mientras está abierto.
 - Vista previa de `.xls`.
 - Registro local de errores en `%LOCALAPPDATA%\QuickPreview\error.log`.
 
