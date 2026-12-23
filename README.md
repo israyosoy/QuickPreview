@@ -17,7 +17,7 @@ Selecciona un archivo en el Explorador y presiona `Espacio` — aparece una vent
 | **Vídeo** | MP4, MKV, MOV, AVI, WMV, WEBM, FLV y más |
 | **Audio** | MP3, FLAC, WAV, AAC, OGG, OPUS, WMA, AIFF |
 | **PDF** | Visor nativo con zoom y desplazamiento |
-| **Office** | DOCX, DOC, XLSX, XLS, PPTX, PPT |
+| **Office** | DOCX, XLSX, XLSM, XLS, PPTX, PPSX |
 | **Código** | 50+ lenguajes: C#, Python, JS/TS, Rust, Go, SQL… |
 | **Fuentes** | TTF, OTF — espécimen tipográfico completo |
 | **Archivos** | ZIP — explorador de contenido |
@@ -49,6 +49,10 @@ QuickPreview **nunca ejecuta** el contenido de los archivos que previsualiza:
 ### Desde la Microsoft Store
 
 [Descargar QuickPreview](https://apps.microsoft.com/detail/9NN60HNJ0GQP)
+
+### Descarga directa (sin Store)
+
+Baja el ZIP de la [última versión](https://github.com/israyosoy/QuickPreview/releases/latest), descomprímelo y abre `QuickPreview.exe`. El ejecutable no está firmado, así que Windows puede mostrar una advertencia.
 
 ### Desde el código fuente
 

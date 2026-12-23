@@ -8,10 +8,12 @@ Todas las versiones de QuickPreview y los cambios que incluye cada una.
 
 ---
 
-## [1.0.6] — 2026-12-21
+## [1.0.6] — 2026-12-22
 
 ### Corregido
-- La vista previa se abre al frente y con el foco.
+- La vista previa se abre al frente sin quitarle el teclado al Explorador, y pasa detrás al cambiar de app.
+- Las capturas de pantalla funcionan con la vista previa abierta.
+- Videos verticales con la orientación correcta, pantalla completa que escala y sin barra de desplazamiento.
 - Los atajos solo actúan si el Explorador o la vista previa tienen el teclado; ya no se quedan con teclas de otras apps.
 - TXT, XML, CSV, XLSX, DOCX y LOG ya no fallan: el filtro de navegación cancelaba el contenido propio.
 - Documentos de más de 2 MB de HTML, archivos con `#` en el nombre y texto ANSI.

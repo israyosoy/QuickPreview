@@ -35,9 +35,9 @@ MP3, FLAC, WAV, AAC, OGG, OPUS, WMA, AIFF — con controles de reproducción.
 
 📄 Documentos
 • PDF — visor nativo con zoom y desplazamiento
-• Word (DOCX, DOC)
+• Word (DOCX)
 • Excel (XLSX, XLS) — navega entre hojas sin macros
-• PowerPoint (PPTX, PPT) — diapositivas a texto
+• PowerPoint (PPTX, PPSX) — diapositivas a texto
 
 💻 Código fuente
 Más de 50 lenguajes: C#, Python, JavaScript, TypeScript, Rust, Go, Java, SQL, HTML, CSS, YAML y más.
@@ -126,9 +126,9 @@ MP3, FLAC, WAV, AAC, OGG, OPUS, WMA, AIFF — with playback controls.
 
 📄 Documents
 • PDF — native viewer with zoom and scrolling
-• Word (DOCX, DOC)
+• Word (DOCX)
 • Excel (XLSX, XLS) — switch between sheets, no macros
-• PowerPoint (PPTX, PPT) — slides as readable text
+• PowerPoint (PPTX, PPSX) — slides as readable text
 
 💻 Source code
 50+ languages: C#, Python, JavaScript, TypeScript, Rust, Go, Java, SQL, HTML, CSS, YAML, and more.
