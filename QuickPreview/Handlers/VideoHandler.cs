@@ -39,6 +39,11 @@ public class VideoHandler : IPreviewHandler
             SnapsToDevicePixels = true
         };
 
+        // iPhone and most phones store portrait video sideways plus a rotation tag,
+        // which MediaElement ignores.
+        int rotation = ReadRotation(filePath);
+        if (rotation != 0) media.LayoutTransform = new RotateTransform(rotation);
+
         videoBg.Child = media;
         container.Media = media;
 
@@ -82,8 +87,11 @@ public class VideoHandler : IPreviewHandler
             // Resize to actual video dimensions (capped at max)
             if (media.NaturalVideoWidth > 0)
             {
-                const double MaxW = 960, MaxH = 640;
-                double scale = Math.Min(MaxW / media.NaturalVideoWidth, MaxH / media.NaturalVideoHeight);
+                const double MaxW = 928, MaxH = 640;   // 960 viewport - 2×16 margin
+                bool sideways = rotation is 90 or 270;
+                double shownW = sideways ? media.NaturalVideoHeight : media.NaturalVideoWidth;
+                double shownH = sideways ? media.NaturalVideoWidth : media.NaturalVideoHeight;
+                double scale = Math.Min(MaxW / shownW, MaxH / shownH);
                 scale = Math.Min(scale, 1.0);
                 container.SetWindowedSize(media.NaturalVideoWidth * scale, media.NaturalVideoHeight * scale);
             }
@@ -192,6 +200,23 @@ public class VideoHandler : IPreviewHandler
             Media.Width = fullscreen ? double.NaN : _width;
             Media.Height = fullscreen ? double.NaN : _height;
         }
+    }
+
+    // Same value Explorer shows; 0 when the file has no rotation tag.
+    private static int ReadRotation(string filePath)
+    {
+        try
+        {
+            Type? type = Type.GetTypeFromProgID("Shell.Application");
+            if (type == null) return 0;
+            dynamic shell = Activator.CreateInstance(type)!;
+            dynamic folder = shell.NameSpace(System.IO.Path.GetDirectoryName(filePath));
+            dynamic item = folder.ParseName(System.IO.Path.GetFileName(filePath));
+            object? value = item.ExtendedProperty("System.Video.Orientation");
+            int degrees = value == null ? 0 : Convert.ToInt32(value);
+            return degrees is 90 or 180 or 270 ? degrees : 0;
+        }
+        catch { return 0; }
     }
 
     private static Grid BuildControlRow(WpfButton playBtn, SeekBar slider, TextBlock timeLabel, WpfButton muteBtn)
