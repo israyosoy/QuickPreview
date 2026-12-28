@@ -1,11 +1,11 @@
 using QuickPreview.Services;
 using LruBitmapCache = QuickPreview.Services.BitmapCache;
 using System.IO;
+using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using WpfImage = System.Windows.Controls.Image;
 using WpfColor = System.Windows.Media.Color;
 using WpfFontFamily = System.Windows.Media.FontFamily;
 
@@ -19,17 +19,9 @@ public class ImageHandler : IPreviewHandler
         {
             BitmapSource source = await Task.Run(() => LoadBitmapCached(filePath));
 
-            return new WpfImage
-            {
-                Source = source,
-                Stretch = Stretch.Uniform,
-                MaxWidth = 960,
-                MaxHeight = 720,
-                SnapsToDevicePixels = true,
-                UseLayoutRounding = true
-            };
+            return new ZoomView(source);
         }
-        catch (NotSupportedException)
+        catch (Exception ex) when (ex is NotSupportedException || IsRaw(filePath))
         {
             return NoCodecPanel(filePath);
         }
@@ -51,9 +43,46 @@ public class ImageHandler : IPreviewHandler
         return bitmap;
     }
 
+    // Pictures shown from a reduced copy still report their real size.
+    private static readonly ConditionalWeakTable<BitmapSource, Tuple<int, int>> _originalSizes = new();
+
+    public static (int Width, int Height) OriginalSize(BitmapSource source) =>
+        _originalSizes.TryGetValue(source, out var size)
+            ? (size.Item1, size.Item2)
+            : (source.PixelWidth, source.PixelHeight);
+
+    private static readonly HashSet<string> _rawExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".dng", ".raw", ".arw", ".srf", ".sr2", ".cr2", ".cr3", ".crw", ".nef", ".nrw", ".orf", ".rw2", ".raf", ".pef", ".srw"
+    };
+
+    private static bool IsRaw(string filePath) => _rawExtensions.Contains(Path.GetExtension(filePath));
+
     private static BitmapSource LoadBitmap(string filePath)
     {
         using var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read);
+
+        string ext = Path.GetExtension(filePath).ToLowerInvariant();
+        if (ext is ".psd" or ".psb") return LoadPsd(stream);
+        if (!IsRaw(filePath)) return Decode(stream);
+
+        // RAW: the JPEG inside the file is fast and needs no codec. If it is missing
+        // or only a small one, ask Windows too and keep whichever is larger.
+        BitmapSource? embedded = LoadEmbedded(stream);
+        if (embedded != null && Math.Max(embedded.PixelWidth, embedded.PixelHeight) >= 1500) return embedded;
+
+        try
+        {
+            stream.Position = 0;
+            BitmapSource decoded = Decode(stream);
+            return embedded == null || decoded.PixelWidth * (long)decoded.PixelHeight
+                > embedded.PixelWidth * (long)embedded.PixelHeight ? decoded : embedded;
+        }
+        catch when (embedded != null) { return embedded; }
+    }
+
+    private static BitmapSource Decode(Stream stream)
+    {
         var decoder = BitmapDecoder.Create(
             stream,
             BitmapCreateOptions.PreservePixelFormat | BitmapCreateOptions.IgnoreColorProfile,
@@ -63,9 +92,35 @@ public class ImageHandler : IPreviewHandler
         return ApplyExifRotation(frame);
     }
 
-    private static BitmapSource ApplyExifRotation(BitmapFrame frame)
+    private static BitmapSource? LoadEmbedded(Stream stream)
     {
-        int orientation = GetExifOrientation(frame.Metadata as BitmapMetadata);
+        try
+        {
+            if (RawPreview.Read(stream) is not { } preview) return null;
+            using var jpeg = new MemoryStream(preview.Jpeg);
+            var frame = BitmapDecoder.Create(jpeg, BitmapCreateOptions.IgnoreColorProfile,
+                                             BitmapCacheOption.OnLoad).Frames[0];
+            frame.Freeze();
+            return Rotate(frame, preview.Orientation);
+        }
+        catch { return null; }
+    }
+
+    private static BitmapSource LoadPsd(Stream stream)
+    {
+        var psd = PsdReader.Read(stream);
+        var bitmap = BitmapSource.Create(psd.Width, psd.Height, 96, 96, PixelFormats.Bgra32,
+                                         null, psd.Bgra, psd.Width * 4);
+        bitmap.Freeze();
+        _originalSizes.Add(bitmap, Tuple.Create(psd.SourceWidth, psd.SourceHeight));
+        return bitmap;
+    }
+
+    private static BitmapSource ApplyExifRotation(BitmapFrame frame) =>
+        Rotate(frame, GetExifOrientation(frame.Metadata as BitmapMetadata));
+
+    private static BitmapSource Rotate(BitmapSource frame, int orientation)
+    {
         double angle = orientation switch
         {
             3 => 180,

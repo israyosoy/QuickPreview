@@ -106,12 +106,13 @@ public partial class App : System.Windows.Application
 
         var menu = new ContextMenuStrip();
 
-        var autoStartItem = new ToolStripMenuItem("Iniciar con Windows")
-        {
-            CheckOnClick = true,
-            Checked = IsAutoStartEnabled()
-        };
-        autoStartItem.CheckedChanged += (_, _) => SetAutoStart(autoStartItem.Checked);
+        var autoStartItem = new ToolStripMenuItem("Iniciar con Windows");
+        autoStartItem.Click += async (_, _) =>
+            autoStartItem.Checked = await AutoStart.SetAsync(!autoStartItem.Checked);
+        // The state can also change from Windows Settings, so read it on every opening.
+        menu.Opening += async (_, _) => autoStartItem.Checked = await AutoStart.IsEnabledAsync();
+        // Reading it at startup also migrates or repairs an old shortcut.
+        _ = Dispatcher.InvokeAsync(async () => autoStartItem.Checked = await AutoStart.IsEnabledAsync());
         menu.Items.Add(autoStartItem);
 
         menu.Items.Add(new ToolStripSeparator());
@@ -164,46 +165,6 @@ public partial class App : System.Windows.Application
         var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
         g.DrawString("Q", font, textBrush, new RectangleF(0, 0, 32, 32), sf);
         return Icon.FromHandle(bmp.GetHicon());
-    }
-
-    // ── Auto-start ───────────────────────────────────────────────────────────
-    // Registry HKCU\Run is virtualized inside MSIX packages and never read by
-    // Windows at startup. The Startup folder is not virtualized and works for
-    // both packaged and unpackaged scenarios.
-
-    private static string StartupLnkPath =>
-        Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.Startup),
-            "QuickPreview.lnk");
-
-    private static bool IsAutoStartEnabled() => File.Exists(StartupLnkPath);
-
-    private static void SetAutoStart(bool enabled)
-    {
-        string lnk = StartupLnkPath;
-        if (!enabled)
-        {
-            try { if (File.Exists(lnk)) File.Delete(lnk); } catch { }
-            return;
-        }
-
-        string? exe = Environment.ProcessPath
-                     ?? Process.GetCurrentProcess().MainModule?.FileName;
-        if (string.IsNullOrEmpty(exe)) return;
-
-        try
-        {
-            // WScript.Shell creates a proper .lnk shortcut without extra dependencies
-            Type? t = Type.GetTypeFromProgID("WScript.Shell");
-            if (t == null) return;
-            dynamic wsh = Activator.CreateInstance(t)!;
-            dynamic sc  = wsh.CreateShortcut(lnk);
-            sc.TargetPath       = exe;
-            sc.WorkingDirectory = Path.GetDirectoryName(exe) ?? string.Empty;
-            sc.Description      = "QuickPreview — Instant File Preview";
-            sc.Save();
-        }
-        catch { }
     }
 
     // ── Keyboard events ──────────────────────────────────────────────────────

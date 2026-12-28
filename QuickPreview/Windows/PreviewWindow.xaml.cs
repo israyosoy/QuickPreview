@@ -8,10 +8,7 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
-using System.Windows.Media.Imaging;
 using MouseEventArgs = System.Windows.Input.MouseEventArgs;
-using WpfImage = System.Windows.Controls.Image;
-using WpfCursors = System.Windows.Input.Cursors;
 
 namespace QuickPreview.Windows;
 
@@ -21,14 +18,9 @@ public partial class PreviewWindow : Window
     private System.Windows.Point? _dragScreenOrigin;
     private double _dragOriginLeft, _dragOriginTop;
 
-    // Zoom / pan state
-    private ScaleTransform? _zoomTransform;
-    private double _zoomScale = 1.0;
-    private System.Windows.Point? _panOrigin;
-    private double _panScrollH, _panScrollV;
-
     // Fullscreen state
     private bool _isFullscreen;
+    private SizeToContent _savedSizeToContent;
     private double _savedLeft, _savedTop, _savedWidth, _savedHeight;
 
     private string _currentFilePath = string.Empty;
@@ -50,6 +42,8 @@ public partial class PreviewWindow : Window
         _currentFilePath = filePath;
         SetFileInfo(filePath);
         Loaded += async (_, _) => await LoadContentAsync(filePath, handler);
+        // Once the user picks a size, content may use all of it.
+        SizeChanged += (_, _) => FitContent();
     }
 
     public bool CanHost(IPreviewHandler handler) => handler is not VideoHandler || !AllowsTransparency;
@@ -61,8 +55,6 @@ public partial class PreviewWindow : Window
     {
         _currentFilePath = filePath;
         if (_isFullscreen) ExitFullscreen();
-        ResetZoom();
-        if (_wheelHandler != null) { ContentScroll.PreviewMouseWheel -= _wheelHandler; _wheelHandler = null; }
         ContentScroll.Visibility = Visibility.Collapsed;
         PreviewContent.Content = null;
         LoadingPane.Visibility = Visibility.Visible;
@@ -88,13 +80,12 @@ public partial class PreviewWindow : Window
             var content = await handler.CreatePreviewAsync(filePath);
             if (version != _loadVersion) return;
             PreviewContent.Content = content;
-            if (_isFullscreen) ScaleContent(true);
+            FitContent();
 
-            // Wire up zoom + show pixel dimensions for images
-            if (content is WpfImage img && img.Source is BitmapSource bmp && bmp.PixelWidth > 0)
+            if (content is ZoomView photo)
             {
-                SetupImageZoom(img);
-                FileInfoText.Text = $"{bmp.PixelWidth} × {bmp.PixelHeight}  ·  " + FileInfoText.Text;
+                var (width, height) = ImageHandler.OriginalSize(photo.Source);
+                FileInfoText.Text = $"{width} × {height}  ·  " + FileInfoText.Text;
             }
 
             LoadingPane.Visibility = Visibility.Collapsed;
@@ -107,67 +98,6 @@ public partial class PreviewWindow : Window
         {
             LoadingText.Text = $"Error: {ex.Message}";
         }
-    }
-
-    // ── Zoom / Pan ───────────────────────────────────────────────────────────
-
-    private MouseWheelEventHandler? _wheelHandler;
-
-    private void SetupImageZoom(WpfImage image)
-    {
-        _zoomTransform = new ScaleTransform(1, 1);
-        image.LayoutTransform = _zoomTransform;
-
-        // Mouse wheel → zoom (replace the previous image's handler, do not stack them)
-        if (_wheelHandler != null) ContentScroll.PreviewMouseWheel -= _wheelHandler;
-        _wheelHandler = (_, e) =>
-        {
-            _zoomScale = e.Delta > 0
-                ? Math.Min(_zoomScale * 1.12, 8.0)
-                : Math.Max(_zoomScale / 1.12, 0.5);
-            _zoomTransform.ScaleX = _zoomScale;
-            _zoomTransform.ScaleY = _zoomScale;
-            image.Cursor = _zoomScale > 1.0 ? WpfCursors.SizeAll : WpfCursors.Arrow;
-            e.Handled = true;
-        };
-        ContentScroll.PreviewMouseWheel += _wheelHandler;
-
-        // Left-drag to pan when zoomed; double-click to reset
-        image.MouseDown += (_, e) =>
-        {
-            if (e.ChangedButton != MouseButton.Left) return;
-            if (e.ClickCount == 2) { ResetZoom(); e.Handled = true; return; }
-            if (_zoomScale <= 1.0) return;
-            _panOrigin = e.GetPosition(ContentScroll);
-            _panScrollH = ContentScroll.HorizontalOffset;
-            _panScrollV = ContentScroll.VerticalOffset;
-            image.CaptureMouse();
-            e.Handled = true;
-        };
-
-        image.MouseMove += (_, e) =>
-        {
-            if (_panOrigin == null || e.LeftButton != MouseButtonState.Pressed) return;
-            var cur = e.GetPosition(ContentScroll);
-            ContentScroll.ScrollToHorizontalOffset(_panScrollH + (_panOrigin.Value.X - cur.X));
-            ContentScroll.ScrollToVerticalOffset(_panScrollV + (_panOrigin.Value.Y - cur.Y));
-        };
-
-        image.MouseUp += (_, e) =>
-        {
-            _panOrigin = null;
-            image.ReleaseMouseCapture();
-        };
-
-    }
-
-    private void ResetZoom()
-    {
-        _zoomScale = 1.0;
-        if (_zoomTransform != null) { _zoomTransform.ScaleX = 1; _zoomTransform.ScaleY = 1; }
-        ContentScroll.ScrollToTop();
-        ContentScroll.ScrollToLeftEnd();
-        if (PreviewContent.Content is WpfImage img) img.Cursor = WpfCursors.Arrow;
     }
 
     // ── Multi-monitor centering ──────────────────────────────────────────────
@@ -201,37 +131,20 @@ public partial class PreviewWindow : Window
         _savedTop    = Top;
         _savedWidth  = ActualWidth;
         _savedHeight = ActualHeight;
+        _savedSizeToContent = SizeToContent;
 
         SizeToContent = SizeToContent.Manual;
-        ContentRow.Height = new GridLength(1, GridUnitType.Star);
-        ContentScroll.MaxWidth  = double.PositiveInfinity;
-        ContentScroll.MaxHeight = double.PositiveInfinity;
-        if (PreviewContent.Content is WpfImage img)
-        {
-            img.MaxWidth  = double.PositiveInfinity;
-            img.MaxHeight = double.PositiveInfinity;
-        }
-
-        ScaleContent(true);
+        _isFullscreen = true;
+        FitContent();
         WindowState = WindowState.Maximized;
         RootBorder.CornerRadius = new CornerRadius(0);
         ((DropShadowEffect)RootBorder.Effect).Opacity = 0;
-        _isFullscreen = true;
     }
 
     private void ExitFullscreen()
     {
         WindowState = WindowState.Normal;
-        ScaleContent(false);
-
-        ContentRow.Height = GridLength.Auto;
-        ContentScroll.MaxWidth  = 960;
-        ContentScroll.MaxHeight = 720;
-        if (PreviewContent.Content is WpfImage img)
-        {
-            img.MaxWidth  = 960;
-            img.MaxHeight = 720;
-        }
+        _isFullscreen = false;
 
         Width  = _savedWidth;
         Height = _savedHeight;
@@ -240,25 +153,29 @@ public partial class PreviewWindow : Window
 
         RootBorder.CornerRadius = new CornerRadius(10);
         ((DropShadowEffect)RootBorder.Effect).Opacity = 0.6;
-        SizeToContent = SizeToContent.WidthAndHeight;
-        _isFullscreen = false;
+        SizeToContent = _savedSizeToContent;
+        FitContent();
     }
 
-    // A scrolling ScrollViewer measures with infinite space, so nothing can stretch
-    // inside it: turn scrolling off while scalable content is fullscreen.
-    private void ScaleContent(bool fullscreen)
+    // Photos and video fill the window and never scroll. Everything else keeps
+    // scrollbars. A scrolling ScrollViewer measures with infinite space, so fitted
+    // content needs scrolling turned off.
+    private void FitContent()
     {
-        var scalable = PreviewContent.Content as IScalablePreview;
-        bool stretch = fullscreen && scalable != null;
-        var bars = stretch ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Auto;
+        bool fit = PreviewContent.Content is FitBox;
+        var bars = fit ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Auto;
         ContentScroll.HorizontalScrollBarVisibility = bars;
         ContentScroll.VerticalScrollBarVisibility = bars;
-        PreviewContent.HorizontalAlignment = stretch ? System.Windows.HorizontalAlignment.Stretch : System.Windows.HorizontalAlignment.Center;
-        PreviewContent.VerticalAlignment = stretch ? System.Windows.VerticalAlignment.Stretch : System.Windows.VerticalAlignment.Center;
+
+        bool unlimited = fit || _isFullscreen || SizeToContent == SizeToContent.Manual;
+        ContentScroll.MaxWidth  = unlimited ? double.PositiveInfinity : 960;
+        ContentScroll.MaxHeight = unlimited ? double.PositiveInfinity : 720;
+
+        PreviewContent.HorizontalAlignment = fit ? System.Windows.HorizontalAlignment.Stretch : System.Windows.HorizontalAlignment.Center;
+        PreviewContent.VerticalAlignment = fit ? System.Windows.VerticalAlignment.Stretch : System.Windows.VerticalAlignment.Center;
         PreviewContent.HorizontalContentAlignment = System.Windows.HorizontalAlignment.Stretch;
         PreviewContent.VerticalContentAlignment = System.Windows.VerticalAlignment.Stretch;
-        PreviewContent.Margin = new Thickness(stretch ? 0 : 16);
-        scalable?.SetFullscreen(fullscreen);
+        PreviewContent.Margin = new Thickness(fit && _isFullscreen ? 0 : 16);
     }
 
     // ── Open with default app ────────────────────────────────────────────────

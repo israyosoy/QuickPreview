@@ -21,7 +21,7 @@ public class VideoHandler : IPreviewHandler
 
     private UIElement CreateVideoUI(string filePath)
     {
-        var container = new VideoView();
+        var container = new FitBox { Preferred = new System.Windows.Size(854, 518) };
         container.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         container.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
@@ -34,8 +34,6 @@ public class VideoHandler : IPreviewHandler
             LoadedBehavior = MediaState.Manual,
             UnloadedBehavior = MediaState.Manual,
             Stretch = Stretch.Uniform,
-            Width = 854,
-            Height = 480,
             SnapsToDevicePixels = true
         };
 
@@ -45,7 +43,6 @@ public class VideoHandler : IPreviewHandler
         if (rotation != 0) media.LayoutTransform = new RotateTransform(rotation);
 
         videoBg.Child = media;
-        container.Media = media;
 
         // ── Controls ────────────────────────────────────────────────────────
         var playBtn = BuildButton("▶");
@@ -87,13 +84,13 @@ public class VideoHandler : IPreviewHandler
             // Resize to actual video dimensions (capped at max)
             if (media.NaturalVideoWidth > 0)
             {
-                const double MaxW = 928, MaxH = 640;   // 960 viewport - 2×16 margin
+                const double MaxW = 928, MaxH = 602, Controls = 38;
                 bool sideways = rotation is 90 or 270;
                 double shownW = sideways ? media.NaturalVideoHeight : media.NaturalVideoWidth;
                 double shownH = sideways ? media.NaturalVideoWidth : media.NaturalVideoHeight;
                 double scale = Math.Min(MaxW / shownW, MaxH / shownH);
                 scale = Math.Min(scale, 1.0);
-                container.SetWindowedSize(media.NaturalVideoWidth * scale, media.NaturalVideoHeight * scale);
+                container.Preferred = new System.Windows.Size(Math.Max(320, shownW * scale), shownH * scale + Controls);
             }
 
             if (media.NaturalDuration.HasTimeSpan)
@@ -178,28 +175,6 @@ public class VideoHandler : IPreviewHandler
         };
 
         return container;
-    }
-
-    // The video keeps a fixed size in the window and stretches in fullscreen.
-    private sealed class VideoView : Grid, IScalablePreview
-    {
-        public MediaElement? Media;
-        private double _width = 854, _height = 480;
-        private bool _fullscreen;
-
-        public void SetWindowedSize(double width, double height)
-        {
-            (_width, _height) = (width, height);
-            SetFullscreen(_fullscreen);
-        }
-
-        public void SetFullscreen(bool fullscreen)
-        {
-            _fullscreen = fullscreen;
-            if (Media == null) return;
-            Media.Width = fullscreen ? double.NaN : _width;
-            Media.Height = fullscreen ? double.NaN : _height;
-        }
     }
 
     // Same value Explorer shows; 0 when the file has no rotation tag.

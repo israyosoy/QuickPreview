@@ -2,7 +2,7 @@ name: Compilar
 
 on:
   push:
-    branches: [main, 'v*']
+    branches: [main, 'v*', 'dev/**']
     tags: ['v*']
   workflow_dispatch:
 

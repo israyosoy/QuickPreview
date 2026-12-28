@@ -8,6 +8,19 @@ Todas las versiones de QuickPreview y los cambios que incluye cada una.
 
 ---
 
+## [1.0.7] — 2026-12-28
+
+### Corregido
+- Fotos y video se ajustan al tamaño de la ventana y a pantalla completa, sin barras de desplazamiento. La rueda acerca hacia el cursor.
+- "Iniciar con Windows" en la versión de Microsoft Store usa una tarea de inicio de Windows; el acceso directo anterior se migra. En la versión ZIP se repara si la carpeta cambió.
+- Cerrar la vista previa mientras arranca el visor de documentos ya no registra un error `E_ABORT`.
+
+### Añadido
+- Vista previa de PSD y PSB (imagen compuesta; requiere "Maximizar compatibilidad" en Photoshop).
+- DNG y otros RAW muestran el JPEG incluido en el archivo, sin necesidad de codec.
+
+---
+
 ## [1.0.6] — 2026-12-22
 
 ### Corregido

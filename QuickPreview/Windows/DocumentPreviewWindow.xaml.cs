@@ -19,6 +19,7 @@ public partial class DocumentPreviewWindow : Window
     private byte[] _page = [];
     private Uri? _expected;          // the only navigation we allow
     private int _loadVersion;        // newest request wins
+    private bool _closed;   // closing while WebView2 starts aborts it (E_ABORT)
     private bool _ready;
 
     public DocumentPreviewWindow(string filePath, IDocumentHandler handler)
@@ -59,7 +60,9 @@ public partial class DocumentPreviewWindow : Window
             var environment = await CoreWebView2Environment.CreateAsync(userDataFolder: Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 "QuickPreview", "WebView2"));
+            if (_closed) return;
             await WebView.EnsureCoreWebView2Async(environment);
+            if (_closed) return;
 
             WebView.DefaultBackgroundColor = System.Drawing.Color.FromArgb(30, 30, 30);
 
@@ -109,6 +112,7 @@ public partial class DocumentPreviewWindow : Window
             _ready = true;
             await LoadDocumentAsync();
         }
+        catch (Exception) when (_closed) { }
         catch (Exception ex)
         {
             ErrorLog.Write("WebView2", ex);
@@ -153,6 +157,7 @@ public partial class DocumentPreviewWindow : Window
     // Release the browser process handles; they piled up with every preview.
     protected override void OnClosed(EventArgs e)
     {
+        _closed = true;
         _loadVersion++;
         WebView.Dispose();
         base.OnClosed(e);

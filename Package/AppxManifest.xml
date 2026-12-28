@@ -2,13 +2,14 @@
 <Package
   xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
-  IgnorableNamespaces="uap rescap">
+  IgnorableNamespaces="uap desktop rescap">
 
   <Identity
     Name="BorntoStream.QuickPreview"
     Publisher="CN=BA56B2C9-A8BB-4A47-AF2D-7F485025B045"
-    Version="1.0.6.0"
+    Version="1.0.7.0"
     ProcessorArchitecture="x64" />
 
   <Properties>
@@ -49,6 +50,13 @@
           ShortName="QuickPreview" />
         <uap:SplashScreen Image="Assets\SplashScreen.png" BackgroundColor="#1E1E1E" />
       </uap:VisualElements>
+
+      <!-- "Iniciar con Windows" in the tray menu turns this on and off. -->
+      <Extensions>
+        <desktop:Extension Category="windows.startupTask">
+          <desktop:StartupTask TaskId="QuickPreviewStartup" Enabled="false" DisplayName="QuickPreview" />
+        </desktop:Extension>
+      </Extensions>
     </Application>
   </Applications>
 

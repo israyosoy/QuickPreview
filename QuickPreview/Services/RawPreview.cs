@@ -1,0 +1,97 @@
+using System.Buffers.Binary;
+using System.IO;
+
+namespace QuickPreview.Services;
+
+// DNG and most camera RAW files are TIFF containers that carry a ready-made JPEG.
+// Extracting it needs no Windows codec.
+public static class RawPreview
+{
+    public sealed record Embedded(byte[] Jpeg, int Orientation);
+
+    public static Embedded? Read(Stream s)
+    {
+        var head = new byte[8];
+        if (s.ReadAtLeast(head, 8, false) < 8) return null;
+        bool little = head[0] == 'I' && head[1] == 'I';
+        if (!little && !(head[0] == 'M' && head[1] == 'M')) return null;
+
+        ushort U16(ReadOnlySpan<byte> b) => little ? BinaryPrimitives.ReadUInt16LittleEndian(b) : BinaryPrimitives.ReadUInt16BigEndian(b);
+        uint U32(ReadOnlySpan<byte> b) => little ? BinaryPrimitives.ReadUInt32LittleEndian(b) : BinaryPrimitives.ReadUInt32BigEndian(b);
+
+        byte[]? At(long offset, long count)
+        {
+            if (offset <= 0 || count <= 0 || count > 128L * 1024 * 1024 || offset + count > s.Length) return null;
+            var buffer = new byte[count];
+            s.Position = offset;
+            s.ReadExactly(buffer);
+            return buffer;
+        }
+
+        var pending = new Queue<long>();
+        var seen = new HashSet<long>();
+        pending.Enqueue(U32(head.AsSpan(4)));
+        (long Offset, long Length) best = default;
+        int orientation = 1;
+        bool first = true;
+
+        while (pending.Count > 0 && seen.Count < 64)
+        {
+            long ifd = pending.Dequeue();
+            if (!seen.Add(ifd) || At(ifd, 2) is not { } countBytes) continue;
+            int entries = U16(countBytes);
+            if (At(ifd + 2, entries * 12L + 4) is not { } table) continue;
+
+            long jpegOffset = 0, jpegLength = 0, stripOffset = 0, stripLength = 0;
+            int compression = 0;
+
+            for (int i = 0; i < entries; i++)
+            {
+                var e = table.AsSpan(i * 12, 12);
+                int tag = U16(e), type = U16(e[2..]);
+                uint count = U32(e[4..]);
+                long value = type == 3 && count == 1 ? U16(e[8..]) : U32(e[8..]);
+
+                switch (tag)
+                {
+                    case 259: compression = (int)value; break;
+                    case 273 when count == 1: stripOffset = value; break;
+                    case 279 when count == 1: stripLength = value; break;
+                    case 274 when first: orientation = (int)value; break;
+                    case 513: jpegOffset = value; break;
+                    case 514: jpegLength = value; break;
+                    case 330 or 34665:                              // SubIFDs, EXIF
+                        if (count == 1) pending.Enqueue(value);
+                        else if (count <= 16 && At(value, count * 4) is { } list)
+                            for (int k = 0; k < count; k++) pending.Enqueue(U32(list.AsSpan(k * 4)));
+                        break;
+                }
+            }
+
+            pending.Enqueue(U32(table.AsSpan(entries * 12)));       // next IFD
+            first = false;
+
+            if (compression is 6 or 7 && stripLength > jpegLength) (jpegOffset, jpegLength) = (stripOffset, stripLength);
+            if (jpegLength > best.Length && IsViewable(At(jpegOffset, Math.Min(jpegLength, 256 * 1024))))
+                best = (jpegOffset, jpegLength);
+        }
+
+        return At(best.Offset, best.Length) is { } jpeg ? new Embedded(jpeg, orientation) : null;
+    }
+
+    // Raw sensor data also uses "JPEG" (lossless, SOF3): accept only normal JPEGs.
+    private static bool IsViewable(byte[]? d)
+    {
+        if (d == null || d.Length < 4 || d[0] != 0xFF || d[1] != 0xD8) return false;
+        for (int i = 2; i + 4 <= d.Length;)
+        {
+            if (d[i] != 0xFF) return false;
+            byte marker = d[i + 1];
+            if (marker == 0xFF) { i++; continue; }
+            if (marker is 0xC0 or 0xC1 or 0xC2) return true;
+            if (marker is 0xC3 or 0xDA) return false;
+            i += 2 + ((d[i + 2] << 8) | d[i + 3]);
+        }
+        return false;
+    }
+}

@@ -20,6 +20,8 @@ public static class FileTypeRouter
         ".heic", ".heif",
         // RAW genérico / DNG
         ".raw", ".dng",
+        // Photoshop (imagen compuesta)
+        ".psd", ".psb",
         // Sony
         ".arw", ".srf", ".sr2",
         // Canon
@@ -100,8 +102,6 @@ public static class FileTypeRouter
             // Adobe Illustrator — detects PDF compatibility at runtime; falls back to unsupported message.
             [".ai"]  = _aiHandler,
             // Adobe formats with no lightweight preview path (proprietary binary layouts)
-            [".psd"]  = _unsupportedHandler,
-            [".psb"]  = _unsupportedHandler,
             [".eps"]  = _unsupportedHandler,
             [".indd"] = _unsupportedHandler,
             [".aep"]  = _unsupportedHandler,
