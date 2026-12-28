@@ -53,7 +53,9 @@
 
       <!-- "Iniciar con Windows" in the tray menu turns this on and off. -->
       <Extensions>
-        <desktop:Extension Category="windows.startupTask">
+        <desktop:Extension Category="windows.startupTask"
+                           Executable="QuickPreview.exe"
+                           EntryPoint="Windows.FullTrustApplication">
           <desktop:StartupTask TaskId="QuickPreviewStartup" Enabled="false" DisplayName="QuickPreview" />
         </desktop:Extension>
       </Extensions>
