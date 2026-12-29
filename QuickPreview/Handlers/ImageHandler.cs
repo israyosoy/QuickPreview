@@ -19,7 +19,15 @@ public class ImageHandler : IPreviewHandler
         {
             BitmapSource source = await Task.Run(() => LoadBitmapCached(filePath));
 
-            return new ZoomView(source);
+            var view = new ZoomView(source);
+            if (_notes.TryGetValue(source, out var note))
+            {
+                var text = MakeText(note, WpfColor.FromRgb(230, 200, 90));
+                text.VerticalAlignment = VerticalAlignment.Bottom;
+                text.Margin = new Thickness(8);
+                view.Children.Add(text);
+            }
+            return view;
         }
         catch (Exception ex) when (ex is NotSupportedException || IsRaw(filePath))
         {
@@ -46,6 +54,9 @@ public class ImageHandler : IPreviewHandler
     // Pictures shown from a reduced copy still report their real size.
     private static readonly ConditionalWeakTable<BitmapSource, Tuple<int, int>> _originalSizes = new();
 
+    // Explains why only a small picture is being shown.
+    private static readonly ConditionalWeakTable<BitmapSource, string> _notes = new();
+
     public static (int Width, int Height) OriginalSize(BitmapSource source) =>
         _originalSizes.TryGetValue(source, out var size)
             ? (size.Item1, size.Item2)
@@ -69,7 +80,19 @@ public class ImageHandler : IPreviewHandler
         // RAW: the JPEG inside the file is fast and needs no codec. If it is missing
         // or only a small one, ask Windows too and keep whichever is larger.
         var report = new List<string>();
-        BitmapSource? embedded = LoadEmbedded(stream, report);
+        var linear = new List<LinearDng.Tiles>();
+        BitmapSource? embedded = LoadEmbedded(stream, report, linear);
+        string? note = null;
+        if (embedded != null && linear.Count > 0)
+        {
+            try { return LoadLinear(stream, linear[0], embedded); }
+            catch (Exception ex)
+            {
+                report.Add($"JPEG XL: {(ex as AggregateException)?.InnerException?.Message ?? ex.Message}");
+                note = L.T("Solo se ve la miniatura. Para ver este DNG instala \"JPEG XL Image Extension\" desde Microsoft Store y reinicia QuickPreview.",
+                           "Thumbnail only. To view this DNG install \"JPEG XL Image Extension\" from Microsoft Store and restart QuickPreview.");
+            }
+        }
         if (embedded != null && Math.Max(embedded.PixelWidth, embedded.PixelHeight) >= 1500) return embedded;
 
         BitmapSource? best = embedded;
@@ -85,7 +108,10 @@ public class ImageHandler : IPreviewHandler
 
         // Only a thumbnail: record how the file is built, to be able to support it.
         if (Math.Max(best!.PixelWidth, best.PixelHeight) < 1000)
+        {
             ErrorLog.Write("RAW", $"{Path.GetFileName(filePath)}\n" + string.Join("\n", report));
+            if (note != null) _notes.AddOrUpdate(best, note);
+        }
         return best;
     }
 
@@ -100,18 +126,64 @@ public class ImageHandler : IPreviewHandler
         return ApplyExifRotation(frame);
     }
 
-    private static BitmapSource? LoadEmbedded(Stream stream, List<string> report)
+    private static BitmapSource? LoadEmbedded(Stream stream, List<string> report, List<LinearDng.Tiles> linear)
     {
         try
         {
-            if (RawPreview.Read(stream, report) is not { } preview) return null;
+            if (RawPreview.Read(stream, report, linear) is not { } preview) return null;
             using var jpeg = new MemoryStream(preview.Jpeg);
             var frame = BitmapDecoder.Create(jpeg, BitmapCreateOptions.IgnoreColorProfile,
                                              BitmapCacheOption.OnLoad).Frames[0];
             frame.Freeze();
-            return Rotate(frame, preview.Orientation);
+            var picture = Rotate(frame, preview.Orientation);
+            _orientations.AddOrUpdate(picture, Tuple.Create((BitmapSource)frame, preview.Orientation));
+            return picture;
         }
         catch { return null; }
+    }
+
+    // The unrotated thumbnail, needed to line it up with the raw data.
+    private static readonly ConditionalWeakTable<BitmapSource, Tuple<BitmapSource, int>> _orientations = new();
+
+    private static BitmapSource LoadLinear(Stream stream, LinearDng.Tiles tiles, BitmapSource embedded)
+    {
+        var (thumbnail, orientation) = _orientations.TryGetValue(embedded, out var stored)
+            ? (stored.Item1, stored.Item2) : (embedded, 1);
+
+        var picture = LinearDng.Assemble(tiles, (offset, length) =>
+        {
+            var data = new byte[length];
+            stream.Position = offset;
+            stream.ReadExactly(data);
+            return data;
+        }, DecodeTile);
+
+        var converted = new FormatConvertedBitmap(thumbnail, PixelFormats.Bgra32, null, 0);
+        var reference = new byte[converted.PixelWidth * converted.PixelHeight * 4];
+        converted.CopyPixels(reference, converted.PixelWidth * 4, 0);
+
+        var bgra = LinearDng.Match(picture, reference, converted.PixelWidth, converted.PixelHeight);
+        var bitmap = BitmapSource.Create(picture.Width, picture.Height, 96, 96, PixelFormats.Bgra32,
+                                         null, bgra, picture.Width * 4);
+        bitmap.Freeze();
+        var result = Rotate(bitmap, orientation);
+        bool sideways = orientation is 6 or 8;
+        _originalSizes.Add(result, sideways ? Tuple.Create(tiles.Height, tiles.Width)
+                                            : Tuple.Create(tiles.Width, tiles.Height));
+        return result;
+    }
+
+    // Each tile is a complete JPEG XL image; Windows decodes it if the codec is installed.
+    private static LinearDng.Pixels DecodeTile(byte[] data)
+    {
+        using var stream = new MemoryStream(data);
+        var frame = BitmapDecoder.Create(stream,
+            BitmapCreateOptions.PreservePixelFormat | BitmapCreateOptions.IgnoreColorProfile,
+            BitmapCacheOption.OnLoad).Frames[0];
+        var converted = new FormatConvertedBitmap(frame, PixelFormats.Rgb48, null, 0);
+        var rgb = new ushort[converted.PixelWidth * converted.PixelHeight * 3];
+        converted.CopyPixels(rgb, converted.PixelWidth * 6, 0);
+        return new LinearDng.Pixels(converted.PixelWidth, converted.PixelHeight, rgb);
     }
 
     private static BitmapSource LoadPsd(Stream stream)

@@ -332,6 +332,8 @@ public partial class App : System.Windows.Application
             string path = files[ni];
             if (FileTypeRouter.GetImageVideoHandler(path) is not ImageHandler) continue;
             if (LruBitmapCache.Instance.Contains(path)) continue;
+            // A DNG can take seconds and hundreds of MB to build: only on demand.
+            if (path.EndsWith(".dng", StringComparison.OrdinalIgnoreCase)) continue;
             Task.Run(() =>
             {
                 try { ImageHandler.LoadBitmapCached(path); }

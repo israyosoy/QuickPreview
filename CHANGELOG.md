@@ -18,6 +18,7 @@ Todas las versiones de QuickPreview y los cambios que incluye cada una.
 
 ### Añadido
 - Interfaz en español e inglés: sigue el idioma de Windows y se puede cambiar en "Acerca de".
+- DNG lineales comprimidos en JPEG XL (Topaz, Lightroom) a resolución completa; requiere "JPEG XL Image Extension" (Windows 11 24H2). Los colores se igualan a la miniatura del archivo.
 - Vista previa de PSD y PSB (imagen compuesta; requiere "Maximizar compatibilidad" en Photoshop).
 - DNG y otros RAW muestran el JPEG incluido en el archivo, sin necesidad de codec.
 

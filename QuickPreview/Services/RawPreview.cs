@@ -9,7 +9,7 @@ public static class RawPreview
 {
     public sealed record Embedded(byte[] Jpeg, int Orientation);
 
-    public static Embedded? Read(Stream s, List<string>? report = null)
+    public static Embedded? Read(Stream s, List<string>? report = null, List<LinearDng.Tiles>? linear = null)
     {
         var head = new byte[8];
         if (s.ReadAtLeast(head, 8, false) < 8) return null;
@@ -45,6 +45,17 @@ public static class RawPreview
             long jpegOffset = 0, jpegLength = 0, stripOffset = 0, stripLength = 0;
             int compression = 0;
             var facts = new SortedDictionary<int, string>();
+            int width = 0, height = 0, tileWidth = 0, tileHeight = 0, photometric = 0, samples = 0;
+            long[] tileOffsets = [], tileLengths = [];
+
+            long[] Longs(ReadOnlySpan<byte> entry, uint n)
+            {
+                if (n == 1) return [U32(entry[8..])];
+                if (n > 65536 || At(U32(entry[8..]), n * 4L) is not { } list) return [];
+                var result = new long[n];
+                for (int k = 0; k < n; k++) result[k] = U32(list.AsSpan(k * 4));
+                return result;
+            }
 
             for (int i = 0; i < entries; i++)
             {
@@ -68,6 +79,14 @@ public static class RawPreview
 
                 switch (tag)
                 {
+                    case 256: width = (int)value; break;
+                    case 257: height = (int)value; break;
+                    case 262: photometric = (int)value; break;
+                    case 277: samples = (int)value; break;
+                    case 322: tileWidth = (int)value; break;
+                    case 323: tileHeight = (int)value; break;
+                    case 324 when type == 4: tileOffsets = Longs(e, count); break;
+                    case 325 when type == 4: tileLengths = Longs(e, count); break;
                     case 259: compression = (int)value; break;
                     case 273 when count == 1: stripOffset = value; break;
                     case 279 when count == 1: stripLength = value; break;
@@ -85,6 +104,14 @@ public static class RawPreview
             report?.Add($"IFD {ifd}: " + string.Join("  ", facts.Select(f => $"{f.Key}={f.Value}")));
             pending.Enqueue(U32(table.AsSpan(entries * 12)));       // next IFD
             first = false;
+
+            // Demosaiced raw data as JPEG XL tiles (DNG 1.7)
+            if (compression == 52546 && photometric == 34892 && samples == 3
+                && width is > 0 and <= 30000 && height is > 0 and <= 30000
+                && tileWidth is > 0 and <= 4096 && tileHeight is > 0 and <= 4096
+                && tileOffsets.Length == tileLengths.Length
+                && tileOffsets.Length == (long)((width + tileWidth - 1) / tileWidth) * ((height + tileHeight - 1) / tileHeight))
+                linear?.Add(new LinearDng.Tiles(width, height, tileWidth, tileHeight, tileOffsets, tileLengths));
 
             if (compression is 6 or 7 && stripLength > jpegLength) (jpegOffset, jpegLength) = (stripOffset, stripLength);
             if (jpegLength > best.Length && IsViewable(At(jpegOffset, Math.Min(jpegLength, 256 * 1024))))
