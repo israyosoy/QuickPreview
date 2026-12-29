@@ -15,6 +15,7 @@ Selecciona un archivo en el Explorador y presiona `Espacio` — aparece una vent
 | **Imágenes** | JPG, PNG, GIF, BMP, WEBP, TIFF, ICO, SVG |
 | **RAW** | ARW, NEF, CR2, CR3, RAF, ORF, RW2, DNG, HEIC/HEIF y más |
 | **Photoshop** | PSD y PSB (con "Maximizar compatibilidad") |
+| **DNG en JPEG XL** | Topaz, Lightroom. Requiere "JPEG XL Image Extension" (Windows 11 24H2 o posterior) |
 | **Vídeo** | MP4, MKV, MOV, AVI, WMV, WEBM, FLV y más |
 | **Audio** | MP3, FLAC, WAV, AAC, OGG, OPUS, WMA, AIFF |
 | **PDF** | Visor nativo con zoom y desplazamiento |

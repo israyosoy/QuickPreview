@@ -27,6 +27,7 @@ QuickPreview lleva la experiencia de Quick Look de macOS a Windows. Selecciona c
 JPG, PNG, GIF, BMP, WEBP, TIFF, ICO, SVG
 Más de 20 formatos RAW de cámara: Sony ARW, Nikon NEF, Canon CR2/CR3, Fuji RAF, DNG, HEIC/HEIF y más.
 Photoshop PSD y PSB.
+Los DNG comprimidos en JPEG XL requieren "JPEG XL Image Extension" (gratis, Windows 11 24H2 o posterior).
 
 🎬 Vídeo
 MP4, MKV, MOV, AVI, WMV, WEBM, FLV, TS, MPG, 3GP, OGV y más.
@@ -119,6 +120,7 @@ QuickPreview brings the beloved Quick Look experience to Windows. Select any fil
 JPG, PNG, GIF, BMP, WEBP, TIFF, ICO, SVG
 20+ RAW camera formats: Sony ARW, Nikon NEF, Canon CR2/CR3, Fuji RAF, DNG, HEIC/HEIF, and more.
 Photoshop PSD and PSB.
+JPEG XL compressed DNG files need the "JPEG XL Image Extension" (free, Windows 11 24H2 or later).
 
 🎬 Video
 MP4, MKV, MOV, AVI, WMV, WEBM, FLV, TS, MPG, 3GP, OGV, and more.
