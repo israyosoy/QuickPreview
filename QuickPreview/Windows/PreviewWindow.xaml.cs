@@ -1,3 +1,4 @@
+using QuickPreview.Services;
 using QuickPreview.Handlers;
 using System.Diagnostics;
 using System.IO;
@@ -28,6 +29,8 @@ public partial class PreviewWindow : Window
     public PreviewWindow(string filePath, IPreviewHandler handler)
     {
         InitializeComponent();
+        OpenBtn.ToolTip = L.T("Abrir con programa predeterminado", "Open with the default app");
+        HintText.Text = L.T("↑↓←→ navegar  ·  F pantalla  ·  Esp / Esc cerrar", "↑↓←→ move  ·  F full screen  ·  Space / Esc close");
 
         // AllowsTransparency forces WPF to compose the whole window via software
         // (no DWM hardware path for layered windows), which tanks MediaElement
@@ -58,7 +61,7 @@ public partial class PreviewWindow : Window
         ContentScroll.Visibility = Visibility.Collapsed;
         PreviewContent.Content = null;
         LoadingPane.Visibility = Visibility.Visible;
-        LoadingText.Text = "Cargando...";
+        LoadingText.Text = L.T("Cargando...", "Loading...");
         SetFileInfo(filePath);
         await LoadContentAsync(filePath, handler);
     }
@@ -68,7 +71,7 @@ public partial class PreviewWindow : Window
         TitleText.Text = Path.GetFileName(filePath);
         var info = new FileInfo(filePath);
         FileInfoText.Text =
-            $"{FormatSize(info.Length)}  ·  {info.LastWriteTime:dd/MM/yyyy  HH:mm}  ·  " +
+            L.T($"{FormatSize(info.Length)}  ·  {info.LastWriteTime:dd/MM/yyyy  HH:mm}  ·  ", $"{FormatSize(info.Length)}  ·  {info.LastWriteTime:MM/dd/yyyy  HH:mm}  ·  ") +
             $"{Path.GetExtension(filePath).TrimStart('.').ToUpperInvariant()}";
     }
 

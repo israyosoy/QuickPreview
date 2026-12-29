@@ -1,3 +1,4 @@
+using QuickPreview.Services;
 using System.IO;
 using System.Text;
 using System.Windows.Documents;
@@ -28,7 +29,7 @@ public class RtfDocHandler : IDocumentHandler
                 }
                 catch (Exception ex2)
                 {
-                    return HtmlBuilder.Error($"No se pudo leer el archivo RTF.\n{ex2.Message}");
+                    return HtmlBuilder.Error(L.T($"No se pudo leer el archivo RTF.\n{ex2.Message}", $"Could not read the RTF file.\n{ex2.Message}"));
                 }
             }
         });

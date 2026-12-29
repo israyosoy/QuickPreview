@@ -102,7 +102,7 @@
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0">
                         <Button Style="{StaticResource ActionBtn}"
                                 Content="↗"
-                                ToolTip="Abrir con programa predeterminado"
+                                x:Name="OpenBtn"
                                 Click="OpenWithBtn_Click"/>
                         <Button Style="{StaticResource CloseBtn}"
                                 Content="✕"
@@ -123,7 +123,7 @@
                                          Background="#2A2A2A"
                                          BorderThickness="0"/>
                             <TextBlock x:Name="LoadingText"
-                                       Text="Cargando..."
+                                       Text=""
                                        Foreground="#AAAAAA"
                                        FontSize="11"
                                        Margin="0,12,0,0"
@@ -151,12 +151,19 @@
             <!-- Barra de estado -->
             <Border Grid.Row="2" Background="#242424" CornerRadius="0,0,10,10">
                 <Grid Margin="14,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
                     <TextBlock x:Name="FileInfoText"
                                Foreground="#909090"
                                FontSize="10"
                                FontFamily="Consolas"
                                VerticalAlignment="Center"/>
-                    <TextBlock Text="↑↓←→ navegar  ·  F pantalla  ·  Esp / Esc cerrar"
+                    <TextBlock x:Name="HintText"
+                               Grid.Column="1"
+                               Margin="16,0,0,0"
+                               TextTrimming="CharacterEllipsis"
                                Foreground="#909090"
                                FontSize="10"
                                FontFamily="Segoe UI"

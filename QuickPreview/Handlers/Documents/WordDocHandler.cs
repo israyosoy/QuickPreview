@@ -1,3 +1,4 @@
+using QuickPreview.Services;
 using Mammoth;
 using System.IO;
 
@@ -30,7 +31,7 @@ public class WordDocHandler : IDocumentHandler
         }
         catch (Exception ex)
         {
-            return new DocumentContent(HtmlBuilder.Error($"No se pudo abrir el archivo Word.\n{ex.Message}"), null);
+            return new DocumentContent(HtmlBuilder.Error(L.T($"No se pudo abrir el archivo Word.\n{ex.Message}", $"Could not open the Word file.\n{ex.Message}")), null);
         }
     });
 }

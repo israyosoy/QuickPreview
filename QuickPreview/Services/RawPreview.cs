@@ -9,7 +9,7 @@ public static class RawPreview
 {
     public sealed record Embedded(byte[] Jpeg, int Orientation);
 
-    public static Embedded? Read(Stream s)
+    public static Embedded? Read(Stream s, List<string>? report = null)
     {
         var head = new byte[8];
         if (s.ReadAtLeast(head, 8, false) < 8) return null;
@@ -44,6 +44,7 @@ public static class RawPreview
 
             long jpegOffset = 0, jpegLength = 0, stripOffset = 0, stripLength = 0;
             int compression = 0;
+            var facts = new SortedDictionary<int, string>();
 
             for (int i = 0; i < entries; i++)
             {
@@ -51,6 +52,19 @@ public static class RawPreview
                 int tag = U16(e), type = U16(e[2..]);
                 uint count = U32(e[4..]);
                 long value = type == 3 && count == 1 ? U16(e[8..]) : U32(e[8..]);
+
+                // width, height, bits, compression, photometric, samples, strips, tiles, DNG version
+                if (report != null && tag is 256 or 257 or 258 or 259 or 262 or 277 or 279 or 322 or 323 or 325 or 50706)
+                {
+                    long size = type switch { 3 => 2, 4 => 4, _ => 1 };
+                    var data = count * size <= 4 ? e[8..].ToArray() : At(value, Math.Min(count, 4096) * size);
+                    if (data != null)
+                    {
+                        var numbers = Enumerable.Range(0, (int)Math.Min(count, data.Length / size))
+                            .Select(k => size == 2 ? U16(data.AsSpan(k * 2)) : size == 4 ? (long)U32(data.AsSpan(k * 4)) : data[k]).ToList();
+                        facts[tag] = tag is 279 or 325 ? $"{count} parts, {numbers.Sum()} bytes" : string.Join(",", numbers.Take(4));
+                    }
+                }
 
                 switch (tag)
                 {
@@ -68,6 +82,7 @@ public static class RawPreview
                 }
             }
 
+            report?.Add($"IFD {ifd}: " + string.Join("  ", facts.Select(f => $"{f.Key}={f.Value}")));
             pending.Enqueue(U32(table.AsSpan(entries * 12)));       // next IFD
             first = false;
 

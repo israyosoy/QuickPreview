@@ -1,3 +1,4 @@
+using QuickPreview.Services;
 using SharpCompress.Archives;
 using SharpCompress.Readers;
 using System.IO;
@@ -25,12 +26,12 @@ public class ArchiveDocHandler : IDocumentHandler
             int fileCount = entries.Count(e => !e.IsDirectory);
 
             var sb = new StringBuilder();
-            sb.Append($"<p class='info'>{formatName}  ·  {fileCount} archivo{(fileCount != 1 ? "s" : "")}");
+            sb.Append($"<p class='info'>{formatName}  ·  {fileCount} {L.T("archivo", "file")}{(fileCount != 1 ? "s" : "")}");
             if (totalUncompressed > 0)
-                sb.Append($"  ·  {Fmt(totalUncompressed)} sin comprimir  ·  {Fmt(totalCompressed)} comprimido");
+                sb.Append(L.T($"  ·  {Fmt(totalUncompressed)} sin comprimir  ·  {Fmt(totalCompressed)} comprimido", $"  ·  {Fmt(totalUncompressed)} uncompressed  ·  {Fmt(totalCompressed)} compressed"));
             sb.Append("</p>");
 
-            sb.Append("<table><tr><th>Nombre</th><th>Tamaño</th><th>Modificado</th></tr>");
+            sb.Append(L.T("<table><tr><th>Nombre</th><th>Tamaño</th><th>Modificado</th></tr>", "<table><tr><th>Name</th><th>Size</th><th>Modified</th></tr>"));
             foreach (var e in entries)
             {
                 bool isDir = e.IsDirectory;
@@ -59,7 +60,7 @@ public class ArchiveDocHandler : IDocumentHandler
         catch (Exception ex)
         {
             return new DocumentContent(
-                HtmlBuilder.Error($"No se pudo abrir el archivo.\n{ex.Message}"), null);
+                HtmlBuilder.Error(L.T($"No se pudo abrir el archivo.\n{ex.Message}", $"Could not open the file.\n{ex.Message}")), null);
         }
     });
 

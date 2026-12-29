@@ -1,3 +1,4 @@
+using QuickPreview.Services;
 using System.IO;
 
 namespace QuickPreview.Handlers.Documents;
@@ -12,12 +13,12 @@ public class UnsupportedFormatDocHandler : IDocumentHandler
         string body = $"""
             <div class='wrap'>
                 <div class='ext'>{ext}</div>
-                <p class='title'>Formato Adobe no compatible con la vista previa</p>
+                <p class='title'>{L.T("Formato Adobe no compatible con la vista previa", "Adobe format without preview support")}</p>
                 <p class='desc'>
-                    Los archivos {ext} usan un formato binario propietario de Adobe
-                    que requiere Photoshop, Illustrator o InDesign para procesarse.
+                    {L.T($"Los archivos {ext} usan un formato binario propietario de Adobe que requiere Photoshop, Illustrator o InDesign para procesarse.",
+                         $"{ext} files use a proprietary Adobe binary format that needs Photoshop, Illustrator or InDesign.")}
                 </p>
-                <p class='hint'>Usa el botón ↗ de la barra de título para abrirlo con su aplicación predeterminada.</p>
+                <p class='hint'>{L.T("Usa el botón ↗ de la barra de título para abrirlo con su aplicación predeterminada.", "Use the ↗ button in the title bar to open it with its default app.")}</p>
             </div>
             """;
 

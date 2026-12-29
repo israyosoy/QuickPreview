@@ -1,3 +1,4 @@
+using QuickPreview.Services;
 using System.IO;
 using System.Text;
 using System.Xml.Linq;
@@ -24,7 +25,7 @@ public class SvgDocHandler : IDocumentHandler
         }
         catch (Exception ex)
         {
-            return new DocumentContent(HtmlBuilder.Error($"No se pudo abrir el SVG.\n{ex.Message}"), null);
+            return new DocumentContent(HtmlBuilder.Error(L.T($"No se pudo abrir el SVG.\n{ex.Message}", $"Could not open the SVG.\n{ex.Message}")), null);
         }
     });
 

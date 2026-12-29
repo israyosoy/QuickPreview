@@ -27,7 +27,7 @@ public class ImageHandler : IPreviewHandler
         }
         catch (Exception ex)
         {
-            return MakeText($"No se pudo cargar la imagen.\n\n{ex.Message}",
+            return MakeText(L.T($"No se pudo cargar la imagen.\n\n{ex.Message}", $"Could not load the image.\n\n{ex.Message}"),
                 WpfColor.FromRgb(180, 80, 80));
         }
     }
@@ -68,17 +68,25 @@ public class ImageHandler : IPreviewHandler
 
         // RAW: the JPEG inside the file is fast and needs no codec. If it is missing
         // or only a small one, ask Windows too and keep whichever is larger.
-        BitmapSource? embedded = LoadEmbedded(stream);
+        var report = new List<string>();
+        BitmapSource? embedded = LoadEmbedded(stream, report);
         if (embedded != null && Math.Max(embedded.PixelWidth, embedded.PixelHeight) >= 1500) return embedded;
 
+        BitmapSource? best = embedded;
         try
         {
             stream.Position = 0;
             BitmapSource decoded = Decode(stream);
-            return embedded == null || decoded.PixelWidth * (long)decoded.PixelHeight
-                > embedded.PixelWidth * (long)embedded.PixelHeight ? decoded : embedded;
+            report.Add($"Windows: {decoded.PixelWidth}x{decoded.PixelHeight}");
+            if (best == null || decoded.PixelWidth * (long)decoded.PixelHeight > best.PixelWidth * (long)best.PixelHeight)
+                best = decoded;
         }
-        catch when (embedded != null) { return embedded; }
+        catch (Exception ex) when (best != null) { report.Add($"Windows: {ex.Message}"); }
+
+        // Only a thumbnail: record how the file is built, to be able to support it.
+        if (Math.Max(best!.PixelWidth, best.PixelHeight) < 1000)
+            ErrorLog.Write("RAW", $"{Path.GetFileName(filePath)}\n" + string.Join("\n", report));
+        return best;
     }
 
     private static BitmapSource Decode(Stream stream)
@@ -92,11 +100,11 @@ public class ImageHandler : IPreviewHandler
         return ApplyExifRotation(frame);
     }
 
-    private static BitmapSource? LoadEmbedded(Stream stream)
+    private static BitmapSource? LoadEmbedded(Stream stream, List<string> report)
     {
         try
         {
-            if (RawPreview.Read(stream) is not { } preview) return null;
+            if (RawPreview.Read(stream, report) is not { } preview) return null;
             using var jpeg = new MemoryStream(preview.Jpeg);
             var frame = BitmapDecoder.Create(jpeg, BitmapCreateOptions.IgnoreColorProfile,
                                              BitmapCacheOption.OnLoad).Frames[0];
@@ -152,27 +160,23 @@ public class ImageHandler : IPreviewHandler
     {
         string ext = Path.GetExtension(filePath).TrimStart('.').ToUpperInvariant();
 
+        string store = "\"Microsoft Raw Image Extension\"  (Microsoft Store)";
         string hint = ext switch
         {
-            "HEIC" or "HEIF" =>
-                "Instala  \"HEIF Image Extensions\"  desde Microsoft Store\n" +
-                "(busca 'heif image extensions microsoft')",
-            "ARW" or "SRF" or "SR2" =>
-                "Sony RAW → instala  \"Microsoft Raw Image Extension\"  (Microsoft Store)\n" +
-                "o el codec oficial de Sony.",
-            "CR2" or "CR3" or "CRW" =>
-                "Canon RAW → instala el  \"Canon RAW Codec\"  desde support.canon.com\n" +
-                "o  \"Microsoft Raw Image Extension\"  (Microsoft Store).",
-            "NEF" or "NRW" =>
-                "Nikon RAW → instala el  \"Nikon Codec\"  desde downloadcenter.nikonimglib.com\n" +
-                "o  \"Microsoft Raw Image Extension\"  (Microsoft Store).",
-            _ =>
-                "Instala  \"Microsoft Raw Image Extension\"  desde Microsoft Store\n" +
-                "para obtener soporte de la mayoría de formatos RAW."
+            "HEIC" or "HEIF" => L.T("Instala  \"HEIF Image Extensions\"  desde Microsoft Store.",
+                                    "Install  \"HEIF Image Extensions\"  from Microsoft Store."),
+            "ARW" or "SRF" or "SR2" => L.T($"Sony RAW → instala  {store}\no el codec oficial de Sony.",
+                                           $"Sony RAW → install  {store}\nor Sony's official codec."),
+            "CR2" or "CR3" or "CRW" => L.T($"Canon RAW → instala el  \"Canon RAW Codec\"  desde support.canon.com\no  {store}.",
+                                           $"Canon RAW → install  \"Canon RAW Codec\"  from support.canon.com\nor  {store}."),
+            "NEF" or "NRW" => L.T($"Nikon RAW → instala el  \"Nikon Codec\"  desde downloadcenter.nikonimglib.com\no  {store}.",
+                                  $"Nikon RAW → install  \"Nikon Codec\"  from downloadcenter.nikonimglib.com\nor  {store}."),
+            _ => L.T($"Instala  {store}\npara obtener soporte de la mayoría de formatos RAW.",
+                     $"Install  {store}\nto support most RAW formats.")
         };
 
         return MakeText(
-            $"Codec no instalado para .{ext}\n\n{hint}",
+            L.T($"Codec no instalado para .{ext}\n\n{hint}", $"No codec installed for .{ext}\n\n{hint}"),
             WpfColor.FromRgb(160, 140, 60));
     }
 

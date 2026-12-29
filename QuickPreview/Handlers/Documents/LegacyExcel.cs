@@ -1,3 +1,4 @@
+using QuickPreview.Services;
 using ExcelDataReader;
 using System.IO;
 using System.Text;
@@ -30,7 +31,7 @@ internal static class LegacyExcel
             }
             body.Append("</table>");
             if (reader.RowCount > MaxRows)
-                body.Append($"<p>Mostrando {MaxRows} de {reader.RowCount} filas.</p>");
+                body.Append(L.T($"<p>Mostrando {MaxRows} de {reader.RowCount} filas.</p>", $"<p>Showing {MaxRows} of {reader.RowCount} rows.</p>"));
         }
         while (reader.NextResult());
 

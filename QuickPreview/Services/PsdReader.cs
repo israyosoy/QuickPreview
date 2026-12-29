@@ -1,3 +1,4 @@
+using QuickPreview.Services;
 using System.Buffers.Binary;
 using System.IO;
 
@@ -13,7 +14,7 @@ public static class PsdReader
     {
         var head = Bytes(s, 26);
         if (head[0] != '8' || head[1] != 'B' || head[2] != 'P' || head[3] != 'S')
-            throw new InvalidDataException("No es un archivo de Photoshop.");
+            throw new InvalidDataException(L.T("No es un archivo de Photoshop.", "Not a Photoshop file."));
 
         int version  = BinaryPrimitives.ReadUInt16BigEndian(head.AsSpan(4));
         int channels = BinaryPrimitives.ReadUInt16BigEndian(head.AsSpan(12));
@@ -25,14 +26,14 @@ public static class PsdReader
         int colors = mode switch { 1 or 8 => 1, 3 => 3, 4 => 4, _ => 0 };   // gray/duotone, RGB, CMYK
         if (colors == 0 || depth is not (8 or 16) || channels < colors
             || width is < 1 or > 300_000 || height is < 1 or > 300_000)
-            throw new InvalidDataException("Este tipo de PSD todavía no tiene vista previa.");
+            throw new InvalidDataException(L.T("Este tipo de PSD todavía no tiene vista previa.", "This kind of PSD has no preview yet."));
 
         Skip(s, UInt32(s));                                    // color mode data
         Skip(s, UInt32(s));                                    // image resources
         Skip(s, version == 2 ? Int64(s) : UInt32(s));          // layers and masks
 
         int compression = UInt16(s);
-        if (compression > 1) throw new InvalidDataException("Compresión de PSD no compatible.");
+        if (compression > 1) throw new InvalidDataException(L.T("Compresión de PSD no compatible.", "Unsupported PSD compression."));
 
         long[]? rowLengths = null;
         if (compression == 1)

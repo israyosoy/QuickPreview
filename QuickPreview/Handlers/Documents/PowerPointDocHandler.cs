@@ -1,3 +1,4 @@
+using QuickPreview.Services;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Presentation;
 using System.Text;
@@ -14,7 +15,7 @@ public class PowerPointDocHandler : IDocumentHandler
             using var pres = PresentationDocument.Open(filePath, false);
             var presPart = pres.PresentationPart;
             if (presPart == null)
-                return new DocumentContent(HtmlBuilder.Error("No se pudo leer la presentación."), null);
+                return new DocumentContent(HtmlBuilder.Error(L.T("No se pudo leer la presentación.", "Could not read the presentation.")), null);
 
             var presentation = presPart.Presentation;
             var slideIds = presentation?.SlideIdList?
@@ -56,7 +57,7 @@ public class PowerPointDocHandler : IDocumentHandler
                 }
 
                 if (firstParagraph)
-                    body.Append("<p class='line empty'>(diapositiva sin texto)</p>");
+                    body.Append(L.T("<p class='line empty'>(diapositiva sin texto)</p>", "<p class='line empty'>(slide without text)</p>"));
 
                 body.Append("</div>");
             }
@@ -77,7 +78,7 @@ public class PowerPointDocHandler : IDocumentHandler
         }
         catch (Exception ex)
         {
-            return new DocumentContent(HtmlBuilder.Error($"No se pudo abrir la presentación.\n{ex.Message}"), null);
+            return new DocumentContent(HtmlBuilder.Error(L.T($"No se pudo abrir la presentación.\n{ex.Message}", $"Could not open the presentation.\n{ex.Message}")), null);
         }
     });
 }

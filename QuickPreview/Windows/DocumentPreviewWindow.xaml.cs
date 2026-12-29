@@ -25,6 +25,8 @@ public partial class DocumentPreviewWindow : Window
     public DocumentPreviewWindow(string filePath, IDocumentHandler handler)
     {
         InitializeComponent();
+        OpenBtn.ToolTip = L.T("Abrir con programa predeterminado", "Open with the default app");
+        HintText.Text = L.T("↑↓←→ navegar  ·  Esc cerrar", "↑↓←→ move  ·  Esc close");
         _filePath = filePath;
         _handler = handler;
         SetFileInfo(filePath);
@@ -37,7 +39,7 @@ public partial class DocumentPreviewWindow : Window
         _handler = handler;
         WebView.Visibility = Visibility.Collapsed;
         LoadingPane.Visibility = Visibility.Visible;
-        LoadingText.Text = "Cargando...";
+        LoadingText.Text = L.T("Cargando...", "Loading...");
         SetFileInfo(filePath);
         // Still initializing: Window_Loaded will pick up the new path.
         if (_ready) await LoadDocumentAsync();
@@ -48,7 +50,7 @@ public partial class DocumentPreviewWindow : Window
         TitleText.Text = Path.GetFileName(filePath);
         var info = new FileInfo(filePath);
         FileInfoText.Text =
-            $"{FormatSize(info.Length)}  ·  {info.LastWriteTime:dd/MM/yyyy  HH:mm}  ·  " +
+            L.T($"{FormatSize(info.Length)}  ·  {info.LastWriteTime:dd/MM/yyyy  HH:mm}  ·  ", $"{FormatSize(info.Length)}  ·  {info.LastWriteTime:MM/dd/yyyy  HH:mm}  ·  ") +
             $"{Path.GetExtension(filePath).TrimStart('.').ToUpperInvariant()}";
     }
 
@@ -102,7 +104,7 @@ public partial class DocumentPreviewWindow : Window
                     // A superseded navigation also reports OperationCanceled.
                     if (ne.WebErrorStatus == CoreWebView2WebErrorStatus.OperationCanceled)
                         return;
-                    LoadingText.Text = $"No se pudo cargar el archivo (error: {ne.WebErrorStatus}).";
+                    LoadingText.Text = L.T($"No se pudo cargar el archivo (error: {ne.WebErrorStatus}).", $"Could not load the file (error: {ne.WebErrorStatus}).");
                     return;
                 }
                 WebView.Visibility = Visibility.Visible;
@@ -117,8 +119,8 @@ public partial class DocumentPreviewWindow : Window
         {
             ErrorLog.Write("WebView2", ex);
             LoadingText.Text =
-                $"No se puede inicializar el visor.\n" +
-                $"Asegúrate de que Microsoft Edge esté instalado.\n\n{ex.Message}";
+                L.T($"No se puede inicializar el visor.\nAsegúrate de que Microsoft Edge esté instalado.\n\n{ex.Message}",
+                    $"The viewer could not start.\nMake sure Microsoft Edge is installed.\n\n{ex.Message}");
         }
     }
 
@@ -145,7 +147,7 @@ public partial class DocumentPreviewWindow : Window
         catch (Exception ex)
         {
             ErrorLog.Write("LoadDocument", ex);
-            if (version == _loadVersion) LoadingText.Text = $"Error al cargar.\n{ex.Message}";
+            if (version == _loadVersion) LoadingText.Text = L.T($"Error al cargar.\n{ex.Message}", $"Loading failed.\n{ex.Message}");
         }
     }
 

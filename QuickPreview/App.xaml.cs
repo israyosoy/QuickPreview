@@ -40,7 +40,7 @@ public partial class App : System.Windows.Application
         AppDomain.CurrentDomain.UnhandledException += (_, ex) =>
         {
             ErrorLog.Write("AppDomain", ex.ExceptionObject);
-            ShowFatalError(ex.ExceptionObject?.ToString() ?? "Error desconocido");
+            ShowFatalError(ex.ExceptionObject?.ToString() ?? L.T("Error desconocido", "Unknown error"));
         };
         DispatcherUnhandledException += (_, ex) =>
         {
@@ -87,8 +87,8 @@ public partial class App : System.Windows.Application
         }
         catch { return; }
 
-        _trayIcon.BalloonTipTitle = "QuickPreview está activo";
-        _trayIcon.BalloonTipText  = "Selecciona un archivo en el Explorador de Windows y presiona Espacio para previsualizarlo.";
+        _trayIcon.BalloonTipTitle = L.T("QuickPreview está activo", "QuickPreview is running");
+        _trayIcon.BalloonTipText  = L.T("Selecciona un archivo en el Explorador de Windows y presiona Espacio para previsualizarlo.", "Select a file in File Explorer and press Space to preview it.");
         _trayIcon.BalloonTipIcon  = ToolTipIcon.Info;
         _trayIcon.ShowBalloonTip(5000);
     }
@@ -99,14 +99,13 @@ public partial class App : System.Windows.Application
     {
         _trayIcon = new NotifyIcon
         {
-            Text = "QuickPreview — Presiona Espacio en Explorer para previsualizar",
             Visible = true,
             Icon = CreateTrayIcon()
         };
 
         var menu = new ContextMenuStrip();
 
-        var autoStartItem = new ToolStripMenuItem("Iniciar con Windows");
+        var autoStartItem = new ToolStripMenuItem();
         autoStartItem.Click += async (_, _) =>
             autoStartItem.Checked = await AutoStart.SetAsync(!autoStartItem.Checked);
         // The state can also change from Windows Settings, so read it on every opening.
@@ -115,38 +114,47 @@ public partial class App : System.Windows.Application
         _ = Dispatcher.InvokeAsync(async () => autoStartItem.Checked = await AutoStart.IsEnabledAsync());
         menu.Items.Add(autoStartItem);
 
+        var aboutItem = new ToolStripMenuItem();
+        var exitItem = new ToolStripMenuItem();
+        aboutItem.Click += (_, _) => ShowAbout();
+        exitItem.Click += (_, _) => Shutdown();
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("Acerca de QuickPreview...", null, (_, _) => ShowAbout());
+        menu.Items.Add(aboutItem);
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("Salir", null, (_, _) => Shutdown());
+        menu.Items.Add(exitItem);
         _trayIcon.ContextMenuStrip = menu;
+
+        void Translate()
+        {
+            _trayIcon.Text = L.T("QuickPreview — Espacio en el Explorador para previsualizar",
+                                 "QuickPreview — press Space in Explorer to preview");
+            autoStartItem.Text = L.T("Iniciar con Windows", "Start with Windows");
+            aboutItem.Text = L.T("Acerca de QuickPreview...", "About QuickPreview...");
+            exitItem.Text = L.T("Salir", "Exit");
+        }
+        Translate();
+        // An open preview keeps the old texts, so close it.
+        L.Changed += () => { Translate(); CloseCurrentPreview(restoreFocus: false); };
     }
 
-    private static void ShowAbout()
+    private AboutWindow? _about;
+
+    private void ShowAbout()
     {
-        string ver = System.Reflection.Assembly.GetExecutingAssembly()
-                         .GetName().Version?.ToString(3) ?? "1.0.0";
-        System.Windows.MessageBox.Show(
-            $"QuickPreview  v{ver}\n\n" +
-            "Previsualiza cualquier archivo al instante\n" +
-            "con solo presionar Espacio en el Explorador.\n\n" +
-            "Teclas:\n" +
-            "  Espacio / Esc — abrir · cerrar\n" +
-            "  ↑↓←→          — navegar entre archivos\n" +
-            "  F              — pantalla completa\n" +
-            "  ↗ (barra)      — abrir con app predeterminada\n\n" +
-            "Código abierto · Licencia MIT · Uso libre\n" +
-            "github.com/israyosoy/QuickPreview",
-            "QuickPreview",
-            System.Windows.MessageBoxButton.OK,
-            System.Windows.MessageBoxImage.Information);
+        if (_about == null)
+        {
+            _about = new AboutWindow();
+            _about.Closed += (_, _) => _about = null;
+            _about.Show();
+        }
+        _about.Activate();
     }
 
     private static void ShowFatalError(string message)
     {
         System.Windows.MessageBox.Show(
-            $"QuickPreview encontró un error inesperado:\n\n{message}\n\n" +
-            "El preview se cerrará pero la aplicación seguirá activa en la bandeja.",
+            L.T($"QuickPreview encontró un error inesperado:\n\n{message}\n\nLa vista previa se cerrará, pero la aplicación seguirá activa en la bandeja.",
+                $"QuickPreview hit an unexpected error:\n\n{message}\n\nThe preview will close, but the app stays in the tray."),
             "QuickPreview — Error",
             System.Windows.MessageBoxButton.OK,
             System.Windows.MessageBoxImage.Warning);

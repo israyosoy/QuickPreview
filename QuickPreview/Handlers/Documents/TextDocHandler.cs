@@ -1,3 +1,4 @@
+using QuickPreview.Services;
 using System.IO;
 using System.Text;
 
@@ -35,7 +36,7 @@ public class TextDocHandler : IDocumentHandler
 
             string encoded = HtmlBuilder.Encode(text);
             string notice = truncated
-                ? $"<div class='trunc'>Vista previa truncada — mostrando {MaxLines:N0} líneas ({size / 1024} KB total)</div>"
+                ? L.T($"<div class='trunc'>Vista previa truncada — mostrando {MaxLines:N0} líneas ({size / 1024} KB total)</div>", $"<div class='trunc'>Preview truncated — showing {MaxLines:N0} lines ({size / 1024} KB total)</div>")
                 : string.Empty;
 
             string body = $"{notice}<pre><code>{encoded}</code></pre>";
@@ -64,7 +65,7 @@ public class TextDocHandler : IDocumentHandler
         }
         catch (Exception ex)
         {
-            return new DocumentContent(HtmlBuilder.Error($"No se pudo abrir el archivo.\n{ex.Message}"), null);
+            return new DocumentContent(HtmlBuilder.Error(L.T($"No se pudo abrir el archivo.\n{ex.Message}", $"Could not open the file.\n{ex.Message}")), null);
         }
     });
 }

@@ -1,3 +1,4 @@
+using QuickPreview.Services;
 using ClosedXML.Excel;
 using System.IO;
 using System.Text;
@@ -44,7 +45,7 @@ public class ExcelDocHandler : IDocumentHandler
                 var range = ws.RangeUsed();
                 if (range == null)
                 {
-                    body.Append("<p class='note'>Hoja vacía</p>");
+                    body.Append(L.T("<p class='note'>Hoja vacía</p>", "<p class='note'>Empty sheet</p>"));
                 }
                 else
                 {
@@ -69,7 +70,7 @@ public class ExcelDocHandler : IDocumentHandler
                     body.Append("</table></div>");
 
                     if (range.RowCount() > MaxRows)
-                        body.Append($"<p class='note'>Mostrando {MaxRows} de {range.RowCount()} filas.</p>");
+                        body.Append(L.T($"<p class='note'>Mostrando {MaxRows} de {range.RowCount()} filas.</p>", $"<p class='note'>Showing {MaxRows} of {range.RowCount()} rows.</p>"));
                 }
 
                 body.Append("</div>");
@@ -111,7 +112,7 @@ public class ExcelDocHandler : IDocumentHandler
         }
         catch (Exception ex)
         {
-            return new DocumentContent(HtmlBuilder.Error($"No se pudo abrir el archivo Excel.\n{ex.Message}"), null);
+            return new DocumentContent(HtmlBuilder.Error(L.T($"No se pudo abrir el archivo Excel.\n{ex.Message}", $"Could not open the Excel file.\n{ex.Message}")), null);
         }
     });
 }

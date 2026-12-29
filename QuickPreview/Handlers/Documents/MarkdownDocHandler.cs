@@ -1,3 +1,4 @@
+using QuickPreview.Services;
 using Markdig;
 using Markdig.Extensions.AutoIdentifiers;
 using System.IO;
@@ -62,7 +63,7 @@ public class MarkdownDocHandler : IDocumentHandler
         catch (Exception ex)
         {
             return new DocumentContent(
-                HtmlBuilder.Error($"No se pudo procesar el archivo Markdown.\n{ex.Message}"), null);
+                HtmlBuilder.Error(L.T($"No se pudo procesar el archivo Markdown.\n{ex.Message}", $"Could not process the Markdown file.\n{ex.Message}")), null);
         }
     });
 }

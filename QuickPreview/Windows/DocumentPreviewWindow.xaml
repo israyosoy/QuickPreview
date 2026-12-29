@@ -90,7 +90,7 @@
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0">
                         <Button Style="{StaticResource ActionBtn}"
                                 Content="↗"
-                                ToolTip="Abrir con programa predeterminado"
+                                x:Name="OpenBtn"
                                 Click="OpenWithBtn_Click"/>
                         <Button Style="{StaticResource FlatBtn}"
                                 Content="✕"
@@ -107,7 +107,7 @@
                 <!-- Loading overlay -->
                 <Border x:Name="LoadingPane" Background="#1A1A1A">
                     <TextBlock x:Name="LoadingText"
-                               Text="Cargando…"
+                               Text=""
                                Foreground="#AAAAAA"
                                FontSize="14"
                                FontFamily="Segoe UI"
@@ -119,12 +119,19 @@
             <!-- Status bar -->
             <Border Grid.Row="2" Background="#242424">
                 <Grid Margin="14,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
                     <TextBlock x:Name="FileInfoText"
                                Foreground="#909090"
                                FontSize="10"
                                FontFamily="Consolas"
                                VerticalAlignment="Center"/>
-                    <TextBlock Text="↑↓←→ navegar  ·  Esc cerrar"
+                    <TextBlock x:Name="HintText"
+                               Grid.Column="1"
+                               Margin="16,0,0,0"
+                               TextTrimming="CharacterEllipsis"
                                Foreground="#909090"
                                FontSize="10"
                                FontFamily="Segoe UI"

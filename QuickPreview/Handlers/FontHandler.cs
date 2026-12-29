@@ -1,3 +1,4 @@
+using QuickPreview.Services;
 using System.Globalization;
 using System.IO;
 using System.Windows;
@@ -18,9 +19,10 @@ public class FontHandler : IPreviewHandler
         if (inputExt is ".woff" or ".woff2")
             return new TextBlock
             {
-                Text = "Formato web (WOFF/WOFF2): no compatible con el visor de fuentes de Windows.\n\n" +
-                       "Este formato es exclusivo para navegadores web.\n" +
-                       "Instala la fuente en formato TTF u OTF para previsualizarla.",
+                Text = L.T("Formato web (WOFF/WOFF2): no compatible con el visor de fuentes de Windows.\n\n" +
+                           "Este formato es exclusivo para navegadores web.\nInstala la fuente en formato TTF u OTF para previsualizarla.",
+                           "Web format (WOFF/WOFF2): not supported by the Windows font viewer.\n\n" +
+                           "This format is meant for web browsers only.\nInstall the font as TTF or OTF to preview it."),
                 Foreground = new SolidColorBrush(WpfColor.FromRgb(160, 140, 60)),
                 FontSize = 13,
                 TextWrapping = TextWrapping.Wrap,
@@ -60,7 +62,7 @@ public class FontHandler : IPreviewHandler
             // Meta info
             string extLabel = Path.GetExtension(filePath).TrimStart('.').ToUpperInvariant();
             panel.Children.Add(MakeText(
-                $"{extLabel}  ·  {glyphCount:N0} glifos  ·  {fileSize / 1024.0:F1} KB",
+                L.T($"{extLabel}  ·  {glyphCount:N0} glifos  ·  {fileSize / 1024.0:F1} KB", $"{extLabel}  ·  {glyphCount:N0} glyphs  ·  {fileSize / 1024.0:F1} KB"),
                 11, WpfColor.FromRgb(100, 100, 100), new WpfFontFamily("Consolas"), FontWeights.Normal));
             panel.Children.Add(new Border { Height = 20 });
 
@@ -92,7 +94,7 @@ public class FontHandler : IPreviewHandler
         {
             return new TextBlock
             {
-                Text = $"No se pudo cargar la fuente.\n\n{ex.Message}",
+                Text = L.T($"No se pudo cargar la fuente.\n\n{ex.Message}", $"Could not load the font.\n\n{ex.Message}"),
                 Foreground = new SolidColorBrush(WpfColor.FromRgb(180, 80, 80)),
                 FontSize = 13,
                 TextWrapping = TextWrapping.Wrap,

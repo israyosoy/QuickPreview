@@ -1,3 +1,4 @@
+using QuickPreview.Services;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -115,8 +116,8 @@ public class VideoHandler : IPreviewHandler
             timer.Stop();
             var msg = new TextBlock
             {
-                Text = $"No se pudo reproducir el video.\n{e.ErrorException?.Message}\n\n" +
-                       "Puede faltar un codec. Instala K-Lite Codec Pack para soporte extendido.",
+                Text = L.T($"No se pudo reproducir el video.\n{e.ErrorException?.Message}\n\nPuede faltar un codec. Instala K-Lite Codec Pack para soporte extendido.",
+                           $"Could not play the video.\n{e.ErrorException?.Message}\n\nA codec may be missing. Install K-Lite Codec Pack for wider support."),
                 Foreground = new SolidColorBrush(WpfColor.FromRgb(180, 80, 80)),
                 FontSize = 13,
                 TextWrapping = TextWrapping.Wrap,
